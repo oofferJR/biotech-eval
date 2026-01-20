@@ -1,0 +1,20 @@
+[
+    {
+        "recall_number": "D-1381-2020",
+        "product_description": "Tecfidera (dimethyl fumarate) delayed-release capsules, 240 mg, 60-count bottle, Rx only, Manufactured by: Biogen Inc., Cambridge, MA 02142, NDC 64406-006-02",
+        "reason_for_recall": "cGMP deviations: one lot of the product was distributed to US Markets despite being rejected during in-process control.",
+        "recall_initiation_date": "20200623",
+        "status": "Terminated",
+        "classification": "Class III",
+        "code_info": "Lot # SH0274, Exp 2/2022"
+    },
+    {
+        "recall_number": "D-0148-2021",
+        "product_description": "Vumerity (diroximel fumarate) delayed-release capsule, 231 mg, packaged in  a) 106-count bottle, b)120-count bottle, Rx only, Manufactured for: Biogen Inc., Cambridge, MA 02142, NDC 64406-020-01",
+        "reason_for_recall": "Failed dissolution specifications: out-of-specification test results observed during the buffer stage dissolution testing.",
+        "recall_initiation_date": "20201209",
+        "status": "Terminated",
+        "classification": "Class II",
+        "code_info": "Lot #: a) 101801, Exp 5/31/2021; 102826, Exp 6/21/2021; b) 101799, Exp 5/31/2021; 102362, Exp 6/21/2021"
+    }
+]

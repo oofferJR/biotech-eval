@@ -1,0 +1,33 @@
+2025-03-05 13:26:22,386 - __main__ - INFO - Starting Biotech Evaluation Tool
+2025-03-05 13:26:22,401 - storage.data_store - INFO - Initialized SQLite database at biotech_data.db
+2025-03-05 13:26:22,401 - __main__ - INFO - Processing company: BIIB
+2025-03-05 13:26:22,402 - data_pipeline.fetch_sec_data - INFO - Fetching SEC data for BIIB
+2025-03-05 13:26:35,922 - data_pipeline.fetch_sec_data - WARNING - No filings found for BIIB
+2025-03-05 13:26:35,922 - data_pipeline.fetch_clinical_trials - INFO - Fetching clinical trials for 
+2025-03-05 13:26:35,989 - data_pipeline.fetch_clinical_trials - ERROR - Failed to fetch clinical trials: 404
+2025-03-05 13:26:35,991 - data_pipeline.fetch_clinical_trials - ERROR - Error fetching trials for : 404 Client Error: Not Found for url: https://clinicaltrials.gov/api/query/study_fields?expr=LEAD+OR+SPONSOR+OR+COLLABORATOR+CONTAINS+&fields=NCTId%2CBriefTitle%2COfficialTitle%2CCondition%2CPhase%2CStudyType%2COverallStatus%2CStartDate%2CPrimaryCompletionDate%2CCompletionDate%2CEnrollmentCount%2CInterventionName%2CInterventionType%2CInterventionDescription%2CPrimaryOutcomeMeasure%2CSponsorCollaboratorsModule&max_rnk=100&fmt=xml
+2025-03-05 13:26:35,993 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for 
+2025-03-05 13:26:35,993 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for 
+2025-03-05 13:26:36,438 - data_pipeline.fetch_fda_data - ERROR - Failed to fetch OpenFDA data: 404
+2025-03-05 13:26:36,440 - data_pipeline.fetch_fda_data - WARNING - No drug approvals found for 
+2025-03-05 13:26:36,441 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for 
+2025-03-05 13:26:36,674 - data_pipeline.fetch_fda_data - ERROR - Failed to fetch FDA website: 404
+2025-03-05 13:26:36,675 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for 
+2025-03-05 13:26:36,676 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for 
+2025-03-05 13:27:01,361 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for 
+2025-03-05 13:27:01,361 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for 
+2025-03-05 13:27:01,365 - data_pipeline.fetch_stock_data - INFO - Fetching stock data for BIIB
+2025-03-05 13:27:01,365 - data_pipeline.fetch_stock_data - INFO - Fetching daily prices for BIIB
+2025-03-05 13:27:03,029 - data_pipeline.fetch_stock_data - INFO - Fetching company overview for BIIB
+2025-03-05 13:28:04,101 - data_pipeline.fetch_stock_data - INFO - Fetching income statement for BIIB
+2025-03-05 13:29:04,285 - data_pipeline.fetch_stock_data - INFO - Fetching balance sheet for BIIB
+2025-03-05 13:30:05,882 - data_pipeline.fetch_stock_data - INFO - Fetching cash flow for BIIB
+2025-03-05 13:31:06,425 - data_pipeline.fetch_stock_data - INFO - Fetching daily prices for SPY
+2025-03-05 13:32:06,976 - data_pipeline.fetch_stock_data - ERROR - Error fetching stock data for BIIB: float() argument must be a string or a real number, not 'NoneType'
+2025-03-05 13:32:06,978 - processing.clean_transform - INFO - Cleaning financial data
+2025-03-05 13:32:06,979 - processing.clean_transform - INFO - Cleaning pipeline data
+2025-03-05 13:32:06,979 - processing.clean_transform - INFO - Cleaning regulatory data
+2025-03-05 13:32:06,980 - processing.clean_transform - INFO - Cleaning stock data
+2025-03-05 13:32:06,980 - processing.feature_engineering - INFO - Extracting financial features
+2025-03-05 13:32:06,981 - __main__ - ERROR - Error processing BIIB: 'FeatureEngineer' object has no attribute 'extract_pipeline_features'
+2025-03-05 13:32:06,982 - __main__ - INFO - Biotech Evaluation Tool completed successfully

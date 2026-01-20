@@ -1,0 +1,95 @@
+{
+  "ticker": "AAPL",
+  "concepts": {
+    "Assets": {
+      "label": "Assets",
+      "description": "Sum of the carrying amounts as of the balance sheet date of all assets that are recognized. Assets are probable future economic benefits obtained or controlled by an entity as a result of past transactions or events."
+    },
+    "Liabilities": {
+      "label": "Liabilities",
+      "description": "Sum of the carrying amounts as of the balance sheet date of all liabilities that are recognized. Liabilities are probable future sacrifices of economic benefits arising from present obligations of an entity to transfer assets or provide services to other entities in the future."
+    },
+    "StockholdersEquity": {
+      "label": "Stockholders' Equity Attributable to Parent",
+      "description": "Total of all stockholders' equity (deficit) items, net of receivables from officers, directors, owners, and affiliates of the entity which are attributable to the parent. The amount of the economic entity's stockholders' equity attributable to the parent excludes the amount of stockholders' equity which is allocable to that ownership interest in subsidiary equity which is not attributable to the parent (noncontrolling interest, minority interest). This excludes temporary equity and is sometimes called permanent equity."
+    },
+    "NetIncomeLoss": {
+      "label": "Net Income (Loss) Attributable to Parent",
+      "description": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent."
+    },
+    "CashAndCashEquivalentsAtCarryingValue": {
+      "label": "Cash and Cash Equivalents, at Carrying Value",
+      "description": "Amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes cash and cash equivalents within disposal group and discontinued operation."
+    },
+    "AccountsReceivableNetCurrent": {
+      "label": "Accounts Receivable, after Allowance for Credit Loss, Current",
+      "description": "Amount, after allowance for credit loss, of right to consideration from customer for product sold and service rendered in normal course of business, classified as current."
+    },
+    "PropertyPlantAndEquipmentNet": {
+      "label": "Property, Plant and Equipment, Net",
+      "description": "Amount after accumulated depreciation, depletion and amortization of physical assets used in the normal conduct of business to produce goods and services and not intended for resale. Examples include, but are not limited to, land, buildings, machinery and equipment, office equipment, and furniture and fixtures."
+    },
+    "AccountsPayableCurrent": {
+      "label": "Accounts Payable, Current",
+      "description": "Carrying value as of the balance sheet date of liabilities incurred (and for which invoices have typically been received) and payable to vendors for goods and services received that are used in an entity's business. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer)."
+    },
+    "LongTermDebt": {
+      "label": "Long-term Debt",
+      "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations."
+    }
+  },
+  "periods": [
+    {
+      "period": "2024-12-28",
+      "label": "2024 Q4",
+      "Assets": 344085000000,
+      "Liabilities": 277327000000,
+      "StockholdersEquity": 66758000000,
+      "NetIncomeLoss": 36330000000,
+      "CashAndCashEquivalentsAtCarryingValue": 30299000000,
+      "AccountsReceivableNetCurrent": 29639000000,
+      "PropertyPlantAndEquipmentNet": 46069000000,
+      "AccountsPayableCurrent": 61910000000,
+      "LongTermDebt": 94800000000
+    },
+    {
+      "period": "2024-09-28",
+      "label": "2024 Q3",
+      "Assets": 364980000000,
+      "Liabilities": 308030000000,
+      "StockholdersEquity": 56950000000,
+      "NetIncomeLoss": 93736000000,
+      "CashAndCashEquivalentsAtCarryingValue": 29943000000,
+      "AccountsReceivableNetCurrent": 33410000000,
+      "PropertyPlantAndEquipmentNet": 45680000000,
+      "AccountsPayableCurrent": 68960000000,
+      "LongTermDebt": 96700000000
+    },
+    {
+      "period": "2024-06-29",
+      "label": "2024 Q2",
+      "Assets": 331612000000,
+      "Liabilities": 264904000000,
+      "StockholdersEquity": 66708000000,
+      "NetIncomeLoss": 21448000000,
+      "CashAndCashEquivalentsAtCarryingValue": 25565000000,
+      "AccountsReceivableNetCurrent": 22795000000,
+      "PropertyPlantAndEquipmentNet": 44502000000,
+      "AccountsPayableCurrent": 47574000000,
+      "LongTermDebt": 98300000000
+    },
+    {
+      "period": "2024-03-30",
+      "label": "2024 Q1",
+      "Assets": 337411000000,
+      "Liabilities": 263217000000,
+      "StockholdersEquity": 74194000000,
+      "NetIncomeLoss": 23636000000,
+      "CashAndCashEquivalentsAtCarryingValue": 32695000000,
+      "AccountsReceivableNetCurrent": 21837000000,
+      "PropertyPlantAndEquipmentNet": 43546000000,
+      "AccountsPayableCurrent": 45753000000,
+      "LongTermDebt": 102600000000
+    }
+  ]
+}

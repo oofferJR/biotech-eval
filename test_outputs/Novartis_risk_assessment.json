@@ -1,0 +1,13 @@
+{
+    "company_name": "Novartis",
+    "risk_level": "Medium",
+    "risk_score": 55,
+    "risk_factors": [
+        {
+            "type": "high_severity_recalls",
+            "severity": "high",
+            "description": "1 Class I recalls in past 2 years"
+        }
+    ],
+    "regulatory_score": 0
+}

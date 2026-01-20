@@ -1,0 +1,10 @@
+{
+    "company_name": "Novartis",
+    "primary_focus": [
+        "Unknown"
+    ],
+    "all_therapeutic_areas": {
+        "Unknown": 97.36842105263158,
+        "Immunology": 2.631578947368421
+    }
+}

@@ -1,0 +1,107 @@
+2025-03-06 18:44:25,693 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Biogen
+2025-03-06 18:44:25,695 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-06 18:44:25,700 - FDA_Fetcher_Test - INFO - Saved data to Biogen_full_regulatory_data.json
+2025-03-06 18:44:25,709 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Biogen
+2025-03-06 18:44:25,736 - FDA_Fetcher_Test - INFO - Saved data to Biogen_approvals.json
+2025-03-06 18:44:25,740 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Biogen
+2025-03-06 18:44:25,749 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Biogen
+2025-03-06 18:44:25,775 - FDA_Fetcher_Test - INFO - Saved data to Biogen_recalls.json
+2025-03-06 18:44:25,779 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Biogen
+2025-03-06 18:44:25,780 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for clinical holds exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:44:25,787 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Biogen
+2025-03-06 18:44:25,788 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for Complete Response Letters exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:44:25,794 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Biogen
+2025-03-06 18:44:25,795 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for upcoming FDA dates exists. To implement a full solution, scraping a third-party site like BioPharmCatalyst would be required.
+2025-03-06 18:44:25,801 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Biogen
+2025-03-06 18:44:25,802 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for advisory committee meetings exists. To implement a full solution, scraping the FDA advisory committee calendar would be required.
+2025-03-06 18:44:25,808 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Biogen
+2025-03-06 18:44:25,810 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for orphan drug designations exists. To implement a full solution, scraping the FDA orphan drug database would be required.
+2025-03-06 18:44:25,829 - FDA_Fetcher_Test - INFO - Saved data to Biogen_timeline.json
+2025-03-06 18:44:25,846 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-06 18:44:25,849 - FDA_Fetcher_Test - INFO - Saved data to Biogen_therapeutic_focus.json
+2025-03-06 18:44:25,852 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-06 18:44:25,856 - FDA_Fetcher_Test - INFO - Saved data to Biogen_risk_assessment.json
+2025-03-06 18:44:25,859 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-06 18:44:25,863 - FDA_Fetcher_Test - INFO - Saved data to Biogen_catalysts.json
+2025-03-06 18:44:25,866 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-06 18:44:25,872 - FDA_Fetcher_Test - INFO - Saved data to Biogen_approval_metrics.json
+2025-03-06 18:44:25,877 - FDA_Fetcher_Test - INFO - Comprehensive test for Biogen completed in 0.18 seconds
+2025-03-06 18:44:25,882 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Pfizer
+2025-03-06 18:44:25,884 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-06 18:44:25,885 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Pfizer
+2025-03-06 18:44:26,922 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Pfizer
+2025-03-06 18:44:27,126 - data_pipeline.fetch_fda_data - INFO - Successfully connected to FDA warning letters main page
+2025-03-06 18:44:27,128 - data_pipeline.fetch_fda_data - INFO - FDA website structure may have changed for warning letters
+2025-03-06 18:44:27,130 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Pfizer
+2025-03-06 18:44:27,132 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for clinical holds exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:44:27,134 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Pfizer
+2025-03-06 18:44:39,137 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Pfizer
+2025-03-06 18:44:39,139 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for Complete Response Letters exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:44:39,142 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Pfizer
+2025-03-06 18:44:39,145 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for upcoming FDA dates exists. To implement a full solution, scraping a third-party site like BioPharmCatalyst would be required.
+2025-03-06 18:44:39,148 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Pfizer
+2025-03-06 18:44:39,150 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for advisory committee meetings exists. To implement a full solution, scraping the FDA advisory committee calendar would be required.
+2025-03-06 18:44:39,153 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Pfizer
+2025-03-06 18:44:39,155 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for orphan drug designations exists. To implement a full solution, scraping the FDA orphan drug database would be required.
+2025-03-06 18:44:39,243 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_full_regulatory_data.json
+2025-03-06 18:44:39,251 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Pfizer
+2025-03-06 18:44:39,310 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_approvals.json
+2025-03-06 18:44:39,313 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Pfizer
+2025-03-06 18:44:39,318 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Pfizer
+2025-03-06 18:44:39,375 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_recalls.json
+2025-03-06 18:44:39,378 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Pfizer
+2025-03-06 18:44:39,382 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Pfizer
+2025-03-06 18:44:39,388 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Pfizer
+2025-03-06 18:44:39,394 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Pfizer
+2025-03-06 18:44:39,399 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Pfizer
+2025-03-06 18:44:39,434 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_timeline.json
+2025-03-06 18:44:39,450 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-06 18:44:39,476 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_therapeutic_focus.json
+2025-03-06 18:44:39,479 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-06 18:44:39,489 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_risk_assessment.json
+2025-03-06 18:44:39,492 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-06 18:44:39,501 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_catalysts.json
+2025-03-06 18:44:39,504 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-06 18:44:39,513 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_approval_metrics.json
+2025-03-06 18:44:39,517 - FDA_Fetcher_Test - INFO - Comprehensive test for Pfizer completed in 13.63 seconds
+2025-03-06 18:44:39,522 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Novartis
+2025-03-06 18:44:39,525 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-06 18:44:39,526 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Novartis
+2025-03-06 18:44:51,587 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Novartis
+2025-03-06 18:44:51,646 - data_pipeline.fetch_fda_data - INFO - Successfully connected to FDA warning letters main page
+2025-03-06 18:44:51,647 - data_pipeline.fetch_fda_data - INFO - FDA website structure may have changed for warning letters
+2025-03-06 18:44:51,650 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Novartis
+2025-03-06 18:44:51,651 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for clinical holds exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:44:51,655 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Novartis
+2025-03-06 18:45:03,734 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Novartis
+2025-03-06 18:45:03,736 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for Complete Response Letters exists. To implement a full solution, a news API or extensive SEC filing analysis would be required.
+2025-03-06 18:45:03,739 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Novartis
+2025-03-06 18:45:03,740 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for upcoming FDA dates exists. To implement a full solution, scraping a third-party site like BioPharmCatalyst would be required.
+2025-03-06 18:45:03,743 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Novartis
+2025-03-06 18:45:03,744 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for advisory committee meetings exists. To implement a full solution, scraping the FDA advisory committee calendar would be required.
+2025-03-06 18:45:03,747 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Novartis
+2025-03-06 18:45:03,749 - data_pipeline.fetch_fda_data - INFO - No direct FDA API for orphan drug designations exists. To implement a full solution, scraping the FDA orphan drug database would be required.
+2025-03-06 18:45:03,858 - FDA_Fetcher_Test - INFO - Saved data to Novartis_full_regulatory_data.json
+2025-03-06 18:45:03,867 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Novartis
+2025-03-06 18:45:03,936 - FDA_Fetcher_Test - INFO - Saved data to Novartis_approvals.json
+2025-03-06 18:45:03,940 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Novartis
+2025-03-06 18:45:03,944 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Novartis
+2025-03-06 18:45:03,985 - FDA_Fetcher_Test - INFO - Saved data to Novartis_recalls.json
+2025-03-06 18:45:03,989 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Novartis
+2025-03-06 18:45:03,994 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Novartis
+2025-03-06 18:45:03,999 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Novartis
+2025-03-06 18:45:04,004 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Novartis
+2025-03-06 18:45:04,008 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Novartis
+2025-03-06 18:45:04,038 - FDA_Fetcher_Test - INFO - Saved data to Novartis_timeline.json
+2025-03-06 18:45:04,050 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-06 18:45:04,073 - FDA_Fetcher_Test - INFO - Saved data to Novartis_therapeutic_focus.json
+2025-03-06 18:45:04,076 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-06 18:45:04,085 - FDA_Fetcher_Test - INFO - Saved data to Novartis_risk_assessment.json
+2025-03-06 18:45:04,088 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-06 18:45:04,096 - FDA_Fetcher_Test - INFO - Saved data to Novartis_catalysts.json
+2025-03-06 18:45:04,099 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-06 18:45:04,110 - FDA_Fetcher_Test - INFO - Saved data to Novartis_approval_metrics.json
+2025-03-06 18:45:04,113 - FDA_Fetcher_Test - INFO - Comprehensive test for Novartis completed in 24.59 seconds
+2025-03-06 18:45:04,118 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Merck
+2025-03-06 18:45:04,121 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Merck
+2025-03-06 18:45:04,122 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Merck

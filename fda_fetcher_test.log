@@ -1,0 +1,72 @@
+2025-03-12 11:27:59,583 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Biogen
+2025-03-12 11:27:59,583 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-12 11:27:59,607 - FDA_Fetcher_Test - INFO - Saved data to Biogen_full_regulatory_data.json
+2025-03-12 11:27:59,615 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Biogen
+2025-03-12 11:27:59,655 - FDA_Fetcher_Test - INFO - Saved data to Biogen_approvals.json
+2025-03-12 11:27:59,655 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Biogen
+2025-03-12 11:27:59,663 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Biogen
+2025-03-12 11:27:59,695 - FDA_Fetcher_Test - INFO - Saved data to Biogen_recalls.json
+2025-03-12 11:27:59,695 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Biogen
+2025-03-12 11:27:59,711 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Biogen
+2025-03-12 11:27:59,719 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Biogen
+2025-03-12 11:27:59,719 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Biogen
+2025-03-12 11:27:59,727 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Biogen
+2025-03-12 11:27:59,743 - FDA_Fetcher_Test - INFO - Saved data to Biogen_timeline.json
+2025-03-12 11:27:59,759 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-12 11:27:59,759 - FDA_Fetcher_Test - INFO - Saved data to Biogen_therapeutic_focus.json
+2025-03-12 11:27:59,759 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-12 11:27:59,767 - FDA_Fetcher_Test - INFO - Saved data to Biogen_risk_assessment.json
+2025-03-12 11:27:59,775 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-12 11:27:59,775 - FDA_Fetcher_Test - INFO - Saved data to Biogen_catalysts.json
+2025-03-12 11:27:59,775 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Biogen
+2025-03-12 11:27:59,783 - FDA_Fetcher_Test - INFO - Saved data to Biogen_approval_metrics.json
+2025-03-12 11:27:59,791 - FDA_Fetcher_Test - INFO - Comprehensive test for Biogen completed in 0.21 seconds
+2025-03-12 11:27:59,799 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Pfizer
+2025-03-12 11:27:59,799 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-12 11:27:59,855 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_full_regulatory_data.json
+2025-03-12 11:27:59,863 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Pfizer
+2025-03-12 11:27:59,927 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_approvals.json
+2025-03-12 11:27:59,927 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Pfizer
+2025-03-12 11:27:59,935 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Pfizer
+2025-03-12 11:27:59,983 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_recalls.json
+2025-03-12 11:27:59,991 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Pfizer
+2025-03-12 11:27:59,991 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Pfizer
+2025-03-12 11:27:59,999 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Pfizer
+2025-03-12 11:27:59,999 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Pfizer
+2025-03-12 11:28:00,007 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Pfizer
+2025-03-12 11:28:00,047 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_timeline.json
+2025-03-12 11:28:00,063 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-12 11:28:00,071 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_therapeutic_focus.json
+2025-03-12 11:28:00,079 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-12 11:28:00,087 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_risk_assessment.json
+2025-03-12 11:28:00,087 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-12 11:28:00,095 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_catalysts.json
+2025-03-12 11:28:00,103 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Pfizer
+2025-03-12 11:28:00,111 - FDA_Fetcher_Test - INFO - Saved data to Pfizer_approval_metrics.json
+2025-03-12 11:28:00,111 - FDA_Fetcher_Test - INFO - Comprehensive test for Pfizer completed in 0.31 seconds
+2025-03-12 11:28:00,119 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Novartis
+2025-03-12 11:28:00,119 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-12 11:28:00,167 - FDA_Fetcher_Test - INFO - Saved data to Novartis_full_regulatory_data.json
+2025-03-12 11:28:00,175 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Novartis
+2025-03-12 11:28:00,231 - FDA_Fetcher_Test - INFO - Saved data to Novartis_approvals.json
+2025-03-12 11:28:00,231 - data_pipeline.fetch_fda_data - INFO - Fetching FDA warning letters for Novartis
+2025-03-12 11:28:00,239 - data_pipeline.fetch_fda_data - INFO - Fetching product recalls for Novartis
+2025-03-12 11:28:00,287 - FDA_Fetcher_Test - INFO - Saved data to Novartis_recalls.json
+2025-03-12 11:28:00,287 - data_pipeline.fetch_fda_data - INFO - Searching for clinical holds for Novartis
+2025-03-12 11:28:00,287 - data_pipeline.fetch_fda_data - INFO - Searching for Complete Response Letters for Novartis
+2025-03-12 11:28:00,295 - data_pipeline.fetch_fda_data - INFO - Searching for upcoming FDA dates for Novartis
+2025-03-12 11:28:00,303 - data_pipeline.fetch_fda_data - INFO - Fetching advisory committee meetings for Novartis
+2025-03-12 11:28:00,303 - data_pipeline.fetch_fda_data - INFO - Fetching orphan drug designations for Novartis
+2025-03-12 11:28:00,343 - FDA_Fetcher_Test - INFO - Saved data to Novartis_timeline.json
+2025-03-12 11:28:00,359 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-12 11:28:00,367 - FDA_Fetcher_Test - INFO - Saved data to Novartis_therapeutic_focus.json
+2025-03-12 11:28:00,367 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-12 11:28:00,375 - FDA_Fetcher_Test - INFO - Saved data to Novartis_risk_assessment.json
+2025-03-12 11:28:00,375 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-12 11:28:00,383 - FDA_Fetcher_Test - INFO - Saved data to Novartis_catalysts.json
+2025-03-12 11:28:00,391 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Novartis
+2025-03-12 11:28:00,399 - FDA_Fetcher_Test - INFO - Saved data to Novartis_approval_metrics.json
+2025-03-12 11:28:00,399 - FDA_Fetcher_Test - INFO - Comprehensive test for Novartis completed in 0.28 seconds
+2025-03-12 11:28:00,407 - FDA_Fetcher_Test - INFO - Starting comprehensive test for Merck
+2025-03-12 11:28:00,407 - data_pipeline.fetch_fda_data - INFO - Fetching regulatory info for Merck
+2025-03-12 11:28:00,407 - data_pipeline.fetch_fda_data - INFO - Fetching drug approvals for Merck
