@@ -128,12 +128,43 @@ def create_dashboard_layout(results):
                 html.Div([
                     html.H3("Lead Drug Candidates", className="panel-title"),
                     html.Div(id='candidates-panel')
+                ], className="panel"),
+
+                # Catalyst calendar across every company loaded (the watchlist)
+                html.Div([
+                    html.H3("Catalyst Calendar (all companies)", className="panel-title"),
+                    create_catalyst_panel(results)
                 ], className="panel")
             ], className="content")
         ], className="main-container")
     ], className="dashboard-container")
     
     return layout
+
+def create_catalyst_panel(results, horizon_days=365):
+    """Table of upcoming PDUFA dates, advisory committees and trial readouts for the watchlist."""
+    from output.catalyst_calendar import collect_catalysts
+    events = collect_catalysts([r['data'] for r in results if r.get('data')], horizon_days=horizon_days)
+    if not events:
+        return html.P("No upcoming catalysts found in the next 12 months.")
+    columns = [('date', 'Date'), ('days_until', 'Days'), ('ticker', 'Ticker'), ('event_type', 'Event'),
+               ('product', 'Product'), ('detail', 'Detail'), ('source', 'Source')]
+    rows = [dict(e, date=e['date'] + (' ~' if e.get('date_approximate') else '')) for e in events]
+    return dash_table.DataTable(
+        columns=[{'name': label, 'id': key} for key, label in columns],
+        data=rows,
+        sort_action='native',
+        filter_action='native',
+        page_size=15,
+        style_table={'overflowX': 'auto'},
+        style_cell={'textAlign': 'left', 'whiteSpace': 'normal', 'height': 'auto', 'maxWidth': 360,
+                    'fontSize': 13, 'padding': '4px'},
+        style_data_conditional=[
+            {'if': {'filter_query': '{event_type} = "PDUFA"'}, 'backgroundColor': '#fdecea'},
+            {'if': {'filter_query': '{event_type} = "Advisory Committee"'}, 'backgroundColor': '#f3e8fa'},
+        ],
+    )
+
 
 def register_callbacks(app, results):
     """

@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local data / run artifacts
+*.db
+*.log
+# API response caches are local-only (files already tracked stay tracked)
+cache/
+output/reports/
+output/charts/
+output/backtests/
+build/
+*.egg-info/
+
+# Secrets
+.env
+config.local.yaml
+*.fetched

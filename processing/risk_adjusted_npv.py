@@ -13,6 +13,11 @@ from data_pipeline.utils import estimate_success_probability
 
 logger = logging.getLogger(__name__)
 
+
+def _is_marketed(normalized_phase):
+    """True for phases that mean the drug is already approved (Phase 4 = post-marketing)."""
+    return any(tag in normalized_phase for tag in ('phase4', 'phase3/4', 'approved'))
+
 class NPVCalculator:
     """
     Class to calculate risk-adjusted NPV for biotech drug candidates.
@@ -281,7 +286,9 @@ class NPVCalculator:
         # Normalize phase name
         phase = phase.lower().replace(' ', '') if isinstance(phase, str) else 'unknown'
         
-        if 'preclinical' in phase or 'phase0' in phase or 'unknown' in phase:
+        if _is_marketed(phase):
+            remaining_years = 0  # Already on the market
+        elif 'preclinical' in phase or 'phase0' in phase or 'unknown' in phase:
             remaining_years = (
                 phase_durations['preclinical'] + 
                 phase_durations['phase1'] + 
@@ -337,7 +344,9 @@ class NPVCalculator:
         phase = phase.lower().replace(' ', '') if isinstance(phase, str) else 'unknown'
         
         # Calculate cumulative probability
-        if 'preclinical' in phase or 'phase0' in phase:
+        if _is_marketed(phase):
+            return success_probs['approved']
+        elif 'preclinical' in phase or 'phase0' in phase:
             return success_probs['preclinical']
         elif 'phase1' in phase and 'phase2' not in phase:
             return success_probs['phase1']
@@ -383,7 +392,9 @@ class NPVCalculator:
         phase = phase.lower().replace(' ', '') if isinstance(phase, str) else 'unknown'
         
         # Calculate remaining costs based on current phase
-        if 'preclinical' in phase or 'phase0' in phase or 'unknown' in phase:
+        if _is_marketed(phase):
+            pass  # No development spend left
+        elif 'preclinical' in phase or 'phase0' in phase or 'unknown' in phase:
             remaining_costs['preclinical'] = phase_costs['preclinical']
             remaining_costs['phase1'] = phase_costs['phase1']
             remaining_costs['phase2'] = phase_costs['phase2']
@@ -473,7 +484,7 @@ class NPVCalculator:
                 
                 if market_year <= peak_year:
                     # Ramp-up period
-                    year_revenue = peak_sales * (market_year / peak_year)
+                    year_revenue = peak_sales * (market_year / peak_year) if peak_year > 0 else peak_sales
                 elif market_year <= exclusivity:
                     # Peak period
                     year_revenue = peak_sales

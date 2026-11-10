@@ -9,11 +9,14 @@ import os
 import logging
 import pandas as pd
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 from matplotlib.patches import Patch
 import seaborn as sns
 from datetime import datetime, timedelta
+import textwrap
 
 # Import utility functions
 try:
@@ -26,6 +29,23 @@ except ImportError:
     from data_pipeline.utils import create_directory, format_currency, format_percentage
 
 logger = logging.getLogger(__name__)
+
+def fit_text(text, width_chars, max_lines=2):
+    """Wrap text to `width_chars` per line, at most `max_lines` lines, ending in an ellipsis if cut."""
+    width_chars = max(4, int(width_chars))
+    lines = textwrap.wrap(str(text or ''), width=width_chars, break_long_words=True) or ['']
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1][:max(1, width_chars - 1)].rstrip() + '\u2026'
+    return '\n'.join(lines)
+
+
+def column_chars(ax, fraction, fontsize):
+    """Roughly how many characters fit in a column taking `fraction` of the axes width."""
+    fig = ax.get_figure()
+    width_in = ax.get_position().width * fig.get_figwidth() * fraction
+    return width_in * 72 / (fontsize * 0.6) - 2      # ~0.6 em per character, minus cell padding
+
 
 class DataVisualizer:
     """
@@ -105,50 +125,126 @@ class DataVisualizer:
         
         charts = {}
         
-        try:
-            # Generate financial charts
-            if 'financial' in company_data:
-                financial_chart = self._generate_financial_chart(company_data['financial'], file_prefix)
-                if financial_chart:
-                    charts['financial'] = financial_chart
-            
-            # Generate pipeline charts
-            if 'pipeline' in company_data:
-                pipeline_chart = self._generate_pipeline_chart(company_data['pipeline'], file_prefix)
-                if pipeline_chart:
-                    charts['pipeline'] = pipeline_chart
-                    
-                pipeline_timeline = self._generate_pipeline_timeline(company_data['pipeline'], file_prefix)
-                if pipeline_timeline:
-                    charts['pipeline_timeline'] = pipeline_timeline
-            
-            # Generate stock chart if available
-            if 'market' in company_data and 'price_history' in company_data['market']:
-                stock_chart = self._generate_stock_chart(company_data['market'], file_prefix)
-                if stock_chart:
-                    charts['stock'] = stock_chart
-            
-            # Generate NPV chart if available
-            if 'pipeline_npv' in company_data:
-                npv_chart = self._generate_npv_chart(company_data['pipeline_npv'], file_prefix)
-                if npv_chart:
-                    charts['npv'] = npv_chart
-            
-            # Generate score radar chart
-            radar_chart = self._generate_radar_chart(scores, file_prefix)
-            if radar_chart:
-                charts['scores'] = radar_chart
-            
-            # Generate combined dashboard
-            dashboard = self._generate_dashboard(company_data, scores, file_prefix)
-            if dashboard:
-                charts['dashboard'] = dashboard
-                
-        except Exception as e:
-            logger.error(f"Error generating charts: {str(e)}")
-        
+        pipeline = company_data.get('pipeline') or {}
+        market = company_data.get('market') or {}
+        jobs = [
+            ('financial', lambda: self._generate_financial_chart(company_data.get('financial') or {}, file_prefix)),
+            ('pipeline', lambda: self._generate_pipeline_chart(pipeline, file_prefix) if pipeline else None),
+            ('pipeline_timeline', lambda: self._generate_pipeline_timeline(pipeline, file_prefix) if pipeline else None),
+            ('stock', lambda: self._generate_stock_chart(market, file_prefix) if market.get('price_history') else None),
+            ('npv', lambda: self._generate_npv_chart(company_data.get('pipeline_npv') or {}, file_prefix)),
+            ('scores', lambda: self._generate_radar_chart(scores, file_prefix)),
+            ('dashboard', lambda: self._generate_dashboard(company_data, scores, file_prefix)),
+        ]
+        # Each chart is independent: one failing shouldn't lose the others
+        for name, job in jobs:
+            try:
+                path = job()
+                if path:
+                    charts[name] = path
+            except Exception as e:
+                logger.error(f"Error generating {name} chart: {e}")
+            finally:
+                plt.close('all')
+
         return charts
     
+    def _save(self, fig, file_prefix, name):
+        path = os.path.join(self.output_dir, f"{file_prefix}_{name}.png")
+        fig.savefig(path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        return path
+
+    def _generate_pipeline_timeline(self, pipeline_data, file_prefix):
+        """Horizontal bars of active trials from start to (primary) completion."""
+        trials = [t for t in pipeline_data.get('trials', []) or []
+                  if t.get('start_date') and (t.get('primary_completion_date') or t.get('completion_date'))]
+        rows = []
+        for t in trials:
+            try:
+                start = datetime.strptime(t['start_date'][:10], '%Y-%m-%d')
+                end = datetime.strptime((t.get('primary_completion_date') or t['completion_date'])[:10], '%Y-%m-%d')
+            except ValueError:
+                continue
+            if end >= datetime.now() - timedelta(days=365):
+                rows.append((start, end, t))
+        if not rows:
+            return None
+        rows = sorted(rows, key=lambda r: r[1])[:25]
+
+        fig, ax = plt.subplots(figsize=(12, max(3, 0.35 * len(rows) + 1)))
+        for i, (start, end, t) in enumerate(rows):
+            phase = t.get('phase') or 'Unknown'
+            color = self.colors['pipeline'].get(phase, self.colors['pipeline']['Unknown'])
+            ax.barh(i, (end - start).days, left=start, color=color, edgecolor='white')
+            label = (t.get('title') or t.get('nct_id') or '')[:60]
+            ax.text(start, i, f" {t.get('nct_id', '')}  {label}", va='center', fontsize=7)
+        ax.axvline(datetime.now(), color=self.colors['negative'], linestyle='--', linewidth=1, label='Today')
+        ax.set_yticks([])
+        ax.set_title('Clinical Trial Timeline (start -> primary completion)', fontsize=13, fontweight='bold')
+        phases = sorted({r[2].get('phase') or 'Unknown' for r in rows})
+        handles = [Patch(color=self.colors['pipeline'].get(ph, self.colors['pipeline']['Unknown']), label=ph) for ph in phases]
+        ax.legend(handles=handles + [ax.get_lines()[0]], loc='lower right', fontsize=8)
+        return self._save(fig, file_prefix, 'pipeline_timeline')
+
+    def _generate_stock_chart(self, market_data, file_prefix):
+        """Close price with 20/50-day moving averages."""
+        history = [p for p in market_data.get('price_history', []) or [] if p.get('close') is not None and p.get('date')]
+        if len(history) < 2:
+            return None
+        df = pd.DataFrame(history)
+        df['date'] = pd.to_datetime(df['date'])
+        df = df.sort_values('date').set_index('date')
+
+        fig, ax = plt.subplots(figsize=(12, 5))
+        ax.plot(df.index, df['close'], color=self.colors['primary'], linewidth=1.5, label='Close')
+        for window, color in ((20, self.colors['secondary']), (50, self.colors['highlight'])):
+            if len(df) >= window:
+                ax.plot(df.index, df['close'].rolling(window).mean(), color=color, linewidth=1, label=f'{window}d MA')
+        ticker = market_data.get('ticker', '')
+        ax.set_title(f'{ticker} Share Price', fontsize=13, fontweight='bold')
+        ax.set_ylabel('USD')
+        ax.legend(loc='upper left', fontsize=9)
+        return self._save(fig, file_prefix, 'stock')
+
+    def _generate_npv_chart(self, npv_data, file_prefix):
+        """Top drug candidates by risk-adjusted NPV."""
+        drugs = [d for d in npv_data.get('drug_npvs', []) or [] if d.get('rnpv') is not None][:15]
+        if not drugs:
+            return None
+        drugs = drugs[::-1]  # largest at top
+        values = [d['rnpv'] / 1e6 for d in drugs]
+        colors = [self.colors['pipeline'].get(d.get('highest_phase'), self.colors['pipeline']['Unknown']) for d in drugs]
+
+        fig, ax = plt.subplots(figsize=(10, max(3, 0.4 * len(drugs) + 1)))
+        ax.barh([f"{d['name'][:30]} ({d.get('highest_phase', '?')})" for d in drugs], values, color=colors)
+        ax.axvline(0, color='black', linewidth=0.8)
+        ax.set_xlabel('rNPV ($M, model estimate)')
+        total = npv_data.get('total_rnpv', 0) / 1e6
+        ax.set_title(f'Risk-adjusted NPV by Candidate (total ${total:,.0f}M)', fontsize=13, fontweight='bold')
+        return self._save(fig, file_prefix, 'npv')
+
+    def _generate_radar_chart(self, scores, file_prefix):
+        """Category scores (0-100) on a radar chart; categories without data are skipped."""
+        cats = {c: i for c, i in (scores.get('category_scores') or {}).items() if i.get('has_data', True)}
+        if len(cats) < 3:
+            return None
+        labels = list(cats)
+        values = [cats[c].get('score', 0) for c in labels]
+        angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
+        values += values[:1]
+        angles += angles[:1]
+
+        fig, ax = plt.subplots(figsize=(6, 6), subplot_kw={'polar': True})
+        ax.plot(angles, values, color=self.colors['primary'], linewidth=2)
+        ax.fill(angles, values, color=self.colors['primary'], alpha=0.25)
+        ax.set_xticks(angles[:-1])
+        ax.set_xticklabels([c.capitalize() for c in labels])
+        ax.set_ylim(0, 100)
+        overall = scores.get('overall_score', 0)
+        ax.set_title(f"Score Profile - overall {overall:.0f} ({scores.get('rating', '')})", fontsize=12, fontweight='bold', pad=20)
+        return self._save(fig, file_prefix, 'scores')
+
     def _generate_financial_chart(self, financial_data, file_prefix):
         """
         Generate financial metrics chart.
@@ -540,7 +636,9 @@ class DataVisualizer:
         if cash is not None:
             text_lines.append(f"Cash & Equivalents: {format_currency(cash)}")
         
-        if burn_rate is not None:
+        if financial_data.get('is_cash_flow_positive'):
+            text_lines.append("Operating cash flow: positive (no burn)")
+        elif burn_rate is not None:
             text_lines.append(f"Monthly Burn Rate: {format_currency(burn_rate)}")
         
         if runway is not None:
@@ -699,32 +797,35 @@ class DataVisualizer:
         data = []
         colors = []
         
+        # Conditions get the most room; every cell is wrapped to its column
+        # width (2 lines max) so nothing spills into the next cell.
+        colLabels = ['Drug Candidate', 'Highest Phase', 'Conditions', 'Status']
+        colWidths = [0.24, 0.15, 0.43, 0.18]
+        fontsize = 9
+        chars = [column_chars(ax, w, fontsize) for w in colWidths]
+
         for drug in top_candidates:
             name = drug.get('name', 'Unknown')
             phase = drug.get('highest_phase_str', 'Unknown')
-            conditions = ', '.join(drug.get('conditions', [])[:2])  # Show first 2 conditions
+            conditions = ', '.join(drug.get('conditions', [])[:3])
             status = drug.get('status', 'Unknown')
-            
-            data.append([name, phase, conditions, status])
+
+            data.append([fit_text(v, c) for v, c in zip((name, phase, conditions, status), chars)])
             colors.append(self.colors['pipeline'].get(phase, self.colors['neutral']))
-        
-        # Define column labels and widths
-        colLabels = ['Drug Candidate', 'Highest Phase', 'Conditions', 'Status']
-        colWidths = [0.3, 0.2, 0.3, 0.2]
-        
-        # Create table
+
+        # Pin the table to the axes area (below the title) instead of letting
+        # it grow past it
         table = ax.table(
             cellText=data,
             colLabels=colLabels,
             colWidths=colWidths,
-            loc='center',
-            cellLoc='center'
+            cellLoc='center',
+            bbox=[0, 0, 1, 0.9]
         )
-        
+
         # Style the table
         table.auto_set_font_size(False)
-        table.set_fontsize(10)
-        table.scale(1, 1.5)
+        table.set_fontsize(fontsize)
         
         # Color the phase cells
         for i, color in enumerate(colors):
@@ -733,8 +834,8 @@ class DataVisualizer:
         
         # Style header
         for i in range(len(colLabels)):
-            table[0, i].set_fontsize(11)
-            table[0, i].set_fontweight('bold')
+            table[0, i].set_fontsize(10)
+            table[0, i].set_text_props(fontweight='bold')
             table[0, i].set_facecolor('#CCCCCC')
         
         ax.axis('off')
@@ -829,26 +930,31 @@ class DataVisualizer:
         if not threats:
             threats = ["No significant threats identified"]
         
-        # Create SWOT grid
+        # Each bullet is kept to one line at the column width
+        bullet_chars = column_chars(ax, 0.5, 10) - 2
+
+        def bullets(items):
+            return "\n".join(fit_text(f"• {x}", bullet_chars, max_lines=1) for x in items[:3])
+
         grid_data = [
             ["Strengths", "Weaknesses"],
-            ["\n".join([f"• {s}" for s in strengths[:3]]), "\n".join([f"• {w}" for w in weaknesses[:3]])],
+            [bullets(strengths), bullets(weaknesses)],
             ["Opportunities", "Threats"],
-            ["\n".join([f"• {o}" for o in opportunities[:3]]), "\n".join([f"• {t}" for t in threats[:3]])]
+            [bullets(opportunities), bullets(threats)]
         ]
-        
-        # Create table
+
+        # Pinned below the title (loc='center' plus manual row heights pushed
+        # the table up over the "SWOT Analysis" heading)
         table = ax.table(
             cellText=grid_data,
-            loc='center',
             cellLoc='center',
-            colWidths=[0.5, 0.5]
+            colWidths=[0.5, 0.5],
+            bbox=[0, 0, 1, 0.92]
         )
-        
+
         # Style the table
         table.auto_set_font_size(False)
         table.set_fontsize(10)
-        table.scale(1, 2)
         
         # Style headers and content
         colors = [self.colors['positive'], self.colors['negative'], 
@@ -856,15 +962,19 @@ class DataVisualizer:
         
         for i in range(2):
             for j in range(2):
-                header_idx = i*2 + j
-                table[header_idx*2, j].set_fontsize(12)
-                table[header_idx*2, j].set_fontweight('bold')
-                table[header_idx*2, j].set_facecolor(colors[header_idx])
-                table[header_idx*2, j].set_alpha(0.3)
+                header_idx = i*2 + j          # which SWOT quadrant (color)
+                header_row = i * 2             # header rows are 0 and 2
+                table[header_row, j].set_fontsize(12)
+                table[header_row, j].set_text_props(fontweight='bold')
+                table[header_row, j].set_facecolor(colors[header_idx])
+                table[header_row, j].set_alpha(0.3)
                 
                 # Align text to left in content cells
-                table[header_idx*2+1, j].set_text_props(ha='left', va='top')
-                table[header_idx*2+1, j].set_fontsize(10)
-                table[header_idx*2+1, j]._loc = 'left'
+                table[header_row + 1, j].set_text_props(ha='left', va='center')  # matplotlib anchors cell text at mid-height
+                table[header_row + 1, j].set_fontsize(10)
+                table[header_row + 1, j]._loc = 'left'
+                # Content rows hold up to 3 bullet lines: headers 12%, content 38% of the box
+                table[header_row, j].set_height(0.12 * 0.92)
+                table[header_row + 1, j].set_height(0.38 * 0.92)
         
         ax.axis('off')        

@@ -1,0 +1,92 @@
+# Copy to config.yaml (or point BIOTECH_CONFIG at it). Keep secrets in environment variables:
+# SEC_USER_AGENT, TIINGO_API_KEY, ALPHA_VANTAGE_API_KEY, FDA_API_KEY, BIOTECH_API_KEYS.
+# Paths can be overridden with BIOTECH_DB_PATH, BIOTECH_CACHE_DIR, BIOTECH_OUTPUT_DIR.
+
+# Configuration file for Biotech Evaluation Tool
+
+# API Keys and credentials
+api_keys:
+  alpha_vantage: ""  # For stock data - prefer the ALPHA_VANTAGE_API_KEY env var
+  sec_edgar: ""  # No key needed; set SEC_USER_AGENT="Your Name you@email.com"
+  clinical_trials: ""  # No key needed for ClinicalTrials.gov
+  fda: ""  # OpenFDA API key (optional)
+  tiingo: ""  # Licensed market data for commercial use - prefer the TIINGO_API_KEY env var
+
+# Database configuration
+database:
+  type: "sqlite"  # alternatives: postgres, mysql
+  path: "biotech_data.db"  # for SQLite
+  # For other DB types:
+  # host: "localhost"
+  # port: 5432
+  # username: "user"
+  # password: "password"
+  # db_name: "biotech_eval"
+
+# Evaluation model parameters
+model:
+  # Weights for overall company score (total = 100)
+  weights:
+    financial: 20
+    pipeline: 30
+    regulatory: 15
+    market: 20
+    management: 15
+  
+  # Financial metrics thresholds
+  financial:
+    cash_runway_months:
+      excellent: 24  # >24 months runway
+      good: 18       # 18-24 months
+      fair: 12       # 12-18 months
+      poor: 6        # 6-12 months
+      critical: 0    # <6 months
+    burn_rate_efficiency:
+      threshold: 0.8  # Ratio of pipeline progress to cash burn
+  
+  # Pipeline success probabilities by phase
+  pipeline:
+    success_probability:
+      preclinical: 0.05
+      phase1: 0.10
+      phase2: 0.25
+      phase3: 0.50
+      nda_bla: 0.85
+    discount_rate: 0.12  # For NPV calculations
+  
+  # Regulatory risk factors
+  regulatory:
+    holds_penalty: -30    # Score penalty for FDA holds
+    crl_penalty: -20      # Penalty for Complete Response Letters
+    warning_penalty: -10  # Penalty for FDA warning letters
+
+# Output settings
+output:
+  reports_dir: "output/reports"
+  charts_dir: "output/charts"
+  dashboard:
+    enabled: true
+    port: 8050  # For Dash/Flask app
+    host: "0.0.0.0"
+
+# Logging configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  file: "biotech_eval.log"
+# Market data
+market_data:
+  source: "auto"                      # auto = Tiingo if TIINGO_API_KEY is set, else yfinance, else Alpha Vantage
+  alpha_vantage_fundamentals: false   # true = also pull AV income/balance/cash-flow (3 extra calls/ticker)
+  require_licensed: true              # true = never use personal-use-only sources (yfinance, AV free tier).
+                                      # Turn on for any commercial deployment.
+
+# How ratings are worded. "buy_sell" = Strong Buy ... Sell; "neutral" = descriptive
+# tiers (Very Strong ... Very Weak) for audiences where stock-specific buy/sell
+# recommendations are regulated (e.g. UK/EU). See README "Commercial use".
+reporting:
+  rating_style: "buy_sell"
+
+# Read-only HTTP API (python -m api). Prefer the BIOTECH_API_KEYS env var
+# ("key1,key2") over listing keys here. With no keys the API is open: local use only.
+api:
+  keys: []

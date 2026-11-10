@@ -23,37 +23,6 @@ def create_directory(directory):
         os.makedirs(directory)
         logger.debug(f"Created directory: {directory}")
 
-def format_currency(value, decimals=2):
-    """
-    Format a value as currency.
-    
-    Args:
-        value: Numeric value
-        decimals: Number of decimal places
-        
-    Returns:
-        Formatted currency string
-    """
-    if value is None:
-        return 'N/A'
-    
-    # Convert to float if needed
-    try:
-        value = float(value)
-    except (ValueError, TypeError):
-        return 'N/A'
-    
-    # Format with commas for thousands
-    if abs(value) >= 1e9:
-        return f"${value/1e9:.{decimals}f}B"
-    elif abs(value) >= 1e6:
-        return f"${value/1e6:.{decimals}f}M"
-    elif abs(value) >= 1e3:
-        return f"${value/1e3:.{decimals}f}K"
-    else:
-        return f"${value:.{decimals}f}"
-
-
 def rate_limit(max_per_minute):
     """
     Decorator to rate limit API calls.
@@ -96,16 +65,22 @@ def parse_number(value):
     Returns:
         Numeric value or None
     """
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
         
-    if isinstance(value, (int, float)):
-        return value
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        if isinstance(value, (float, np.floating)) and np.isnan(value):
+            return None
+        return value.item() if isinstance(value, (np.integer, np.floating)) else value
         
     # Handle string values
     if isinstance(value, str):
         # Remove currency symbols, commas, and whitespace
         value = value.replace('$', '').replace(',', '').replace(' ', '')
+        
+        # Common "no value" markers (Alpha Vantage returns the string "None")
+        if value.lower() in ('', 'none', 'null', 'nan', 'n/a', 'na', '-', '--'):
+            return None
         
         # Handle parentheses for negative values
         if '(' in value and ')' in value:
@@ -121,7 +96,10 @@ def parse_number(value):
                 
         # Handle B/M abbreviations for billions/millions
         multiplier = 1
-        if value.upper().endswith('B'):
+        if value.upper().endswith('T'):
+            multiplier = 1e12
+            value = value[:-1]
+        elif value.upper().endswith('B'):
             multiplier = 1e9
             value = value[:-1]
         elif value.upper().endswith('M'):
@@ -223,7 +201,7 @@ def calculate_cagr(start_value, end_value, years):
     Returns:
         CAGR as a decimal
     """
-    if start_value <= 0 or years <= 0:
+    if start_value is None or end_value is None or start_value <= 0 or years <= 0:
         return None
         
     return (end_value / start_value) ** (1 / years) - 1
@@ -272,7 +250,7 @@ def calculate_change(old_value, new_value):
     Returns:
         Percentage change as decimal
     """
-    if old_value == 0:
+    if old_value is None or new_value is None or old_value == 0:
         return None
         
     return (new_value - old_value) / abs(old_value)
@@ -302,7 +280,9 @@ def estimate_success_probability(phase):
     }
     
     if isinstance(phase, str):
-        phase = phase.lower()
+        phase = phase.lower().strip()
+        if phase == 'nda/bla':
+            phase = 'nda'
         
     return probabilities.get(phase, 0.0)
 
@@ -324,3 +304,49 @@ def days_between(date1, date2):
         date2 = datetime.strptime(date2, '%Y-%m-%d')
         
     return abs((date2 - date1).days)
+
+def _fetched_marker(path):
+    return f"{path}.fetched"
+
+
+def mark_cache_fetched(path):
+    """Record when a cache file was fetched (see cache_age_days)."""
+    try:
+        with open(_fetched_marker(path), 'w') as f:
+            f.write(datetime.now().isoformat())
+    except OSError as e:
+        logger.debug(f"Could not write cache marker for {path}: {e}")
+
+
+def cache_age_days(path):
+    """
+    Age of a cache file in days, based on when it was actually fetched.
+
+    File modification time is unreliable here: cloning the repo (or copying
+    the cache folder) stamps every file with the current time, which made
+    year-old committed data look fresh. A cache file with no '.fetched'
+    marker is treated as infinitely old so it gets refreshed.
+    """
+    marker = _fetched_marker(path)
+    if not os.path.exists(path) or not os.path.exists(marker):
+        return float('inf')
+    try:
+        with open(marker) as f:
+            fetched = datetime.fromisoformat(f.read().strip())
+    except (OSError, ValueError):
+        return float('inf')
+    return (datetime.now() - fetched).total_seconds() / 86400
+
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def cache_path(*parts):
+    """
+    Directory for API response caches.
+
+    BIOTECH_CACHE_DIR overrides the default <project>/cache (needed when the
+    package is installed read-only or runs in a container with a data volume).
+    """
+    root = os.environ.get('BIOTECH_CACHE_DIR') or os.path.join(PROJECT_ROOT, 'cache')
+    return os.path.join(root, *parts)

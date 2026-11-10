@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biotech-eval"
+version = "2026.11.0"
+description = "Biotech company evaluation: SEC, ClinicalTrials.gov, FDA and market data -> scores, rNPV, catalysts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+dependencies = [
+    "requests>=2.31",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "PyYAML>=6.0",
+    "beautifulsoup4>=4.12",
+    "openpyxl>=3.1",
+    "matplotlib>=3.7",
+    "seaborn>=0.12",
+    "fpdf2>=2.7",
+    "XlsxWriter>=3.1",
+]
+
+[project.optional-dependencies]
+# yfinance is personal-use only; install it only for research/non-commercial runs
+personal = ["yfinance>=0.2.40"]
+api = ["fastapi>=0.104", "uvicorn>=0.24"]
+dashboard = ["dash>=2.14", "plotly>=5.18", "Flask>=2.3"]
+dev = ["pytest>=7.4", "httpx>=0.25"]
+
+[project.scripts]
+biotech-eval = "main:main"
+biotech-eval-api = "api.__main__:main"
+biotech-eval-backtest = "analysis.backtest:cli"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["data_pipeline*", "processing*", "analysis*", "output*", "storage*", "api*"]

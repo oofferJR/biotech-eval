@@ -1,0 +1,11 @@
+ticker,name,profile
+BIIB,,large-cap profitable (name resolved from SEC)
+VRTX,,large-cap profitable (name resolved from SEC)
+REGN,Regeneron,large-cap profitable
+ALNY,,commercial RNAi (name resolved from SEC)
+MRNA,Moderna,large-cap cash-burning
+NVAX,Novavax,mid-cap cash-burning with history of CRLs/delays
+SRPT,Sarepta Therapeutics,mid-cap with recent safety/regulatory issues
+CRSP,CRISPR Therapeutics,clinical/early-commercial gene editing
+BEAM,Beam Therapeutics,clinical-stage gene editing
+SAVA,Cassava Sciences,small-cap after failed Phase 3

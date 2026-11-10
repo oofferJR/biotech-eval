@@ -11,7 +11,7 @@ import logging
 import json
 import requests
 from datetime import datetime, timedelta
-from data_pipeline.utils import create_directory, rate_limit
+from data_pipeline.utils import create_directory, rate_limit, cache_path
 
 logger = logging.getLogger(__name__)
 
@@ -29,29 +29,36 @@ class SECDataFetcher:
         """
         # SEC requires a proper user agent
         self.headers = {
-            'User-Agent': 'BiotechEvaluator research@yourdomain.com',
+            'User-Agent': os.environ.get('SEC_USER_AGENT', 'BiotechEvaluator research@yourdomain.com'),
             'Accept-Encoding': 'gzip, deflate'
         }
         
         # Create cache directory
-        self.cache_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'cache', 'sec')
+        self.cache_dir = cache_path('sec')
         create_directory(self.cache_dir)
         
         # Default fields to fetch - users can override these
         self.default_metrics = [
             # Balance sheet essentials
             'CashAndCashEquivalentsAtCarryingValue',
+            'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+            'Cash',
             'ShortTermInvestments',
+            'MarketableSecuritiesCurrent',
+            'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
             'Assets',
             'Liabilities',
             'LongTermDebt',
             'StockholdersEquity',
             
             # Income statement essentials
-            'Revenue',
+            'Revenues',
+            'RevenueFromContractWithCustomerExcludingAssessedTax',
             'CostOfRevenue',
             'GrossProfit',
             'ResearchAndDevelopmentExpense',
+            'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost',
+            'CostsAndExpenses',
             'SellingGeneralAndAdministrativeExpense',
             'OperatingExpenses',
             'OperatingIncomeLoss',
@@ -63,7 +70,7 @@ class SECDataFetcher:
             'NetCashProvidedByUsedInFinancingActivities'
         ]
     
-    @rate_limit(2)  # Limit to comply with SEC API rate limits
+    @rate_limit(300)  # SEC fair-access limit is 10 req/s; stay at 5/s
     def _fetch_sec_api(self, url):
         """
         Fetch data from SEC API with rate limiting.
@@ -75,7 +82,7 @@ class SECDataFetcher:
             JSON response or None on error
         """
         try:
-            response = requests.get(url, headers=self.headers)
+            response = requests.get(url, headers=self.headers, timeout=30)
             
             if response.status_code != 200:
                 logger.error(f"Failed to fetch SEC API data: {response.status_code}")
@@ -327,8 +334,8 @@ class SECDataFetcher:
         if 'dei' in facts_data['facts']:
             namespaces.append('dei')
         
-        # Extract periods from each concept
-        for namespace in namespaces:
+        # Extract periods from us-gaap concepts only (see note above)
+        for namespace in [ns for ns in namespaces if ns == 'us-gaap'] or namespaces:
             for concept_name in facts_data['facts'][namespace]:
                 concept = facts_data['facts'][namespace][concept_name]
                 if 'units' in concept:
@@ -372,6 +379,7 @@ class SECDataFetcher:
                                             # Add to results with metadata
                                             period_metrics[metric] = {
                                                 'value': value,
+                                                'start': unit.get('start'),
                                                 'unit': unit_type,
                                                 'form': unit.get('form'),
                                                 'filed': unit.get('filed'),
@@ -570,11 +578,22 @@ class SECDataFetcher:
             'filings': filings_data.get('all_filings', []),
             'latest_10k': filings_data.get('latest_10k'),
             'latest_10q': filings_data.get('latest_10q'),
-            'periods': financial_metrics
+            'periods': financial_metrics,
+            'shares_outstanding': self._latest_shares_outstanding(facts_data)
         }
         
         return result
     
+    @staticmethod
+    def _latest_shares_outstanding(facts_data):
+        """Most recent cover-page share count (dei:EntityCommonStockSharesOutstanding)."""
+        try:
+            units = facts_data['facts']['dei']['EntityCommonStockSharesOutstanding']['units']['shares']
+        except (KeyError, TypeError):
+            return None
+        latest = max((u for u in units if u.get('val') is not None), key=lambda u: u.get('end', ''), default=None)
+        return latest.get('val') if latest else None
+
     def fetch_specific_concept(self, ticker, concept_name, num_periods=10):
         """
         Fetch data for a specific financial concept across multiple periods.

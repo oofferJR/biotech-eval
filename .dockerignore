@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+cache/
+output/reports/
+output/charts/
+output/backtests/
+test_outputs/
+*.db
+*.log
+.env
+config.local.yaml
+tests/

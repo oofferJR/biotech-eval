@@ -13,8 +13,12 @@ import re
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 import pandas as pd
+import io
+import csv
 import time
-from data_pipeline.utils import create_directory, rate_limit
+from data_pipeline.utils import create_directory, rate_limit, cache_age_days, mark_cache_fetched, cache_path
+from data_pipeline.fetch_clinical_trials import sponsor_matches
+from data_pipeline.fetch_sec_events import ClinicalHoldFetcher, PDUFAFetcher
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +42,7 @@ class FDADataFetcher:
         self.max_retries = max_retries
         
         # Create cache directory
-        self.cache_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'cache', 'fda')
+        self.cache_dir = cache_path('fda')
         create_directory(self.cache_dir)
         
         # Default penalty values for regulatory events
@@ -117,7 +121,7 @@ class FDADataFetcher:
         
         return None
     
-    @rate_limit(5)  # Respect FDA API limits
+    @rate_limit(60)  # openFDA allows 240/min without a key
     def _fetch_openfda_data(self, endpoint, params):
         """
         Fetch data from OpenFDA API with improved error handling.
@@ -136,9 +140,13 @@ class FDADataFetcher:
         
         response = self._fetch_with_retry(url, params=params)
         
-        if not response:
+        # (a requests.Response is falsy for 4xx/5xx, so test for None explicitly)
+        if response is None:
             return {}
             
+        if response.status_code == 404:
+            # openFDA answers "No matches found!" with a 404: a real, cacheable empty result
+            return {'error': {'code': 'NOT_FOUND'}, 'results': []}
         if response.status_code != 200:
             logger.error(f"OpenFDA API error: {response.status_code} for {endpoint}")
             return {}
@@ -149,7 +157,7 @@ class FDADataFetcher:
             logger.error(f"Failed to decode JSON response from {endpoint}")
             return {}
     
-    @rate_limit(3)  # Lower rate limit for web scraping
+    @rate_limit(10)  # Be polite when scraping fda.gov pages
     def _fetch_fda_website(self, url):
         """
         Fetch and parse content from FDA website with improved error handling.
@@ -162,7 +170,7 @@ class FDADataFetcher:
         """
         response = self._fetch_with_retry(url)
         
-        if not response:
+        if response is None:
             return None
             
         if response.status_code != 200:
@@ -175,7 +183,7 @@ class FDADataFetcher:
             logger.error(f"Error parsing HTML: {str(e)}")
             return None
     
-    def _fetch_drug_approvals(self, company_name):
+    def _fetch_drugsfda_approvals(self, company_name):
         """
         Fetch drug approvals from OpenFDA with fixes based on debug logs.
         
@@ -188,12 +196,12 @@ class FDADataFetcher:
         logger.info(f"Fetching drug approvals for {company_name}")
         
         # Check cache first
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_approvals.json")
+        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_approvals_v3.json")
         cache_age = float('inf')
         
         if os.path.exists(cache_file):
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
+                cache_age = cache_age_days(cache_file)
             except OSError:
                 logger.warning("Could not determine cache file age")
         
@@ -210,18 +218,23 @@ class FDADataFetcher:
         try:
             # Query OpenFDA for drug approvals - USE ONLY WORKING ENDPOINT
             # From debug logs, we see that manufacturer_name query works
+            # (sponsor_name is an exact-match field holding abbreviations like
+            # "ALNYLAM PHARMS INC", so it can't be searched by company name.)
             params = {
                 'search': f'openfda.manufacturer_name:"{company_name}"',
                 'limit': 100
             }
-            
+
             response = self._fetch_openfda_data('drug/drugsfda.json', params)
-            
-            if not response or 'error' in response:
+
+            if not response:
+                # Request failed: don't cache, or one bad call hides approvals for 30 days
+                raise RuntimeError("openFDA drugsfda request failed")
+            if 'error' in response:
                 logger.warning(f"No drug approvals found for {company_name}")
-                # Return empty list but still cache it to avoid repeated failed requests
                 with open(cache_file, 'w') as f:
                     json.dump([], f)
+                mark_cache_fetched(cache_file)
                 return []
             
             approvals = []
@@ -252,11 +265,14 @@ class FDADataFetcher:
                         'marketing_status': product.get('marketing_status', '')
                     }
                     
-                    # Extract approval date from submissions
+                    # Approval date = the original application's approval, not the
+                    # latest supplement (a 2024 labeling supplement on a 2005 drug
+                    # made it look like a recent approval).
                     submissions = result.get('submissions', [])
                     if submissions:
-                        latest_submission = submissions[-1]
-                        approval_info['approval_date'] = latest_submission.get('submission_status_date', '')
+                        approval_info['approval_date'] = self._original_approval_date(submissions)
+                        latest_submission = max(submissions, key=lambda x: x.get('submission_status_date', ''))
+                        approval_info['latest_action_date'] = latest_submission.get('submission_status_date', '')
                         approval_info['submission_type'] = latest_submission.get('submission_type', '')
                         approval_info['submission_status'] = latest_submission.get('submission_status', '')
                         
@@ -285,19 +301,137 @@ class FDADataFetcher:
             # Cache the results
             with open(cache_file, 'w') as f:
                 json.dump(approvals, f)
+            mark_cache_fetched(cache_file)
             
             return approvals
             
         except Exception as e:
             logger.error(f"Error fetching drug approvals: {str(e)}")
-            # Return empty list but still cache the error to avoid repeated failed requests
-            try:
-                with open(cache_file, 'w') as f:
-                    json.dump([], f)
-            except Exception:
-                pass
-            return []
+            raise
     
+    def _fetch_drug_approvals(self, company_name):
+        """openFDA drugsfda approvals plus Purple Book biologics (CBER vaccines, gene therapies)."""
+        self.approval_errors = []
+        try:
+            approvals = self._fetch_drugsfda_approvals(company_name)
+        except Exception as e:
+            logger.warning(f"openFDA drugsfda lookup failed: {e}")
+            self.approval_errors.append('drugsfda')
+            approvals = []
+        try:
+            biologics = self._fetch_purple_book_approvals(company_name)
+        except Exception as e:
+            self.approval_errors.append('purple_book')
+            logger.warning(f"Purple Book lookup failed: {e}")
+            biologics = []
+        return self._merge_approvals(approvals, biologics)
+
+    @staticmethod
+    def _original_approval_date(submissions):
+        """Earliest approved ORIG submission date (YYYYMMDD), else earliest approval of any kind."""
+        approved = [x for x in submissions if (x.get('submission_status') or '').upper() == 'AP'
+                    and x.get('submission_status_date')]
+        orig = [x for x in approved if (x.get('submission_type') or '').upper() == 'ORIG']
+        pool = orig or approved
+        return min(x['submission_status_date'] for x in pool) if pool else ''
+
+    # ------------------------------------------------------------------
+    # Purple Book: all licensed biologics, including CBER products
+    # (vaccines, gene and cell therapies) that openFDA drugsfda leaves out.
+    # ------------------------------------------------------------------
+    PURPLE_BOOK_DOWNLOADS = "https://purplebooksearch.fda.gov/index.cfm?event=downloads"
+    _MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+               'september', 'october', 'november', 'december']
+
+    @rate_limit(10)
+    def _download(self, url, timeout=120):
+        response = self._fetch_with_retry(url)
+        if response is None or response.status_code != 200:
+            raise RuntimeError(f"HTTP {getattr(response, 'status_code', 'error')} for {url}")
+        return response
+
+    def _latest_purple_book_url(self):
+        html = self._download(self.PURPLE_BOOK_DOWNLOADS).text
+        links = re.findall(r'https://www\.accessdata\.fda\.gov/drugsatfda_docs/PurpleBook/(\d{4})/'
+                           r'purplebook-search-([A-Za-z]+)-data-download\.csv', html)
+        ranked = [(int(y), self._MONTHS.index(m.lower()), y, m) for y, m in links if m.lower() in self._MONTHS]
+        if not ranked:
+            return None
+        _, _, year, month = max(ranked)
+        return (f"https://www.accessdata.fda.gov/drugsatfda_docs/PurpleBook/{year}/"
+                f"purplebook-search-{month}-data-download.csv")
+
+    def _purple_book_rows(self, max_age_days=30):
+        """All products in the latest monthly Purple Book release (cached, shared by all companies)."""
+        cache_file = os.path.join(self.cache_dir, 'purplebook_latest.csv')
+        if cache_age_days(cache_file) >= max_age_days:
+            url = self._latest_purple_book_url()
+            if not url:
+                logger.warning("Could not find a Purple Book data download link")
+                return []
+            text = self._download(url).content.decode('utf-8-sig', errors='replace')
+            with open(cache_file, 'w', encoding='utf-8') as f:
+                f.write(text)
+            mark_cache_fetched(cache_file)
+        with open(cache_file, encoding='utf-8') as f:
+            rows = list(csv.reader(f))
+        # Each monthly report has a "changes" table then the full product
+        # list; both start with an 'N/R/U' header. The last one is the full list.
+        headers = [i for i, r in enumerate(rows) if r and r[0].strip() == 'N/R/U']
+        if not headers:
+            return []
+        header = [h.strip() for h in rows[headers[-1]]]
+        return [dict(zip(header, r)) for r in rows[headers[-1] + 1:] if len(r) >= len(header) // 2]
+
+    def _fetch_purple_book_approvals(self, company_name):
+        """Licensed biologics (CDER and CBER) whose applicant is the company."""
+        products = {}
+        for row in self._purple_book_rows():
+            if not sponsor_matches(row.get('Applicant', ''), company_name):
+                continue
+            if (row.get('Submission Type') or 'Original').strip() not in ('Original', ''):
+                continue
+            if (row.get('Licensure') or '').strip() != 'Licensed':
+                continue
+            bla = re.sub(r'\D', '', row.get('BLA Number', ''))
+            brand = (row.get('Proprietary Name') or '').strip()
+            key = (bla, brand.lower())
+            if key in products:
+                continue
+            raw_date = (row.get('Approval Date') or row.get('Date of First Licensure') or '').strip()
+            try:
+                approval_date = datetime.strptime(raw_date, '%B %d, %Y').strftime('%Y-%m-%d')
+            except ValueError:
+                approval_date = raw_date
+            products[key] = {
+                'application_number': f"BLA{bla}",
+                'application_type': 'BLA',
+                'brand_name': brand,
+                'generic_name': (row.get('Proper Name') or '').strip(),
+                'dosage_form': (row.get('Dosage Form') or '').strip(),
+                'route': (row.get('Route of Administration') or '').strip(),
+                'marketing_status': (row.get('Marketing Status') or '').strip(),
+                'approval_date': approval_date,
+                'center': (row.get('Center') or '').strip(),
+                'source': 'Purple Book',
+                'therapeutic_area': self._classify_therapeutic_area(brand, row.get('Proper Name', '')),
+            }
+        return list(products.values())
+
+    @staticmethod
+    def _merge_approvals(primary, extra):
+        """Add Purple Book products not already in the drugsfda list (matched by application number)."""
+        seen = {re.sub(r'\D', '', a.get('application_number') or '') for a in primary}
+        seen.discard('')
+        merged = list(primary)
+        for a in extra:
+            num = re.sub(r'\D', '', a.get('application_number') or '')
+            if num and num in seen:
+                continue
+            seen.add(num)
+            merged.append(a)
+        return merged
+
     def _classify_therapeutic_area(self, brand_name, generic_name):
         """
         Attempt to classify drug into therapeutic area based on name.
@@ -334,118 +468,77 @@ class FDADataFetcher:
         
         return 'Unknown'
     
-    def _fetch_warning_letters(self, company_name):
+    WARNING_LETTER_EXPORT = ("https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/"
+                             "compliance-actions-and-activities/warning-letters/datatables-data")
+
+    def _fetch_warning_letters(self, company_name, max_age_days=14):
         """
-        Fetch FDA warning letters for a company - FIXED BASED ON DEBUG LOGS.
-        NOTE: Debug logs show 404 for all warning letter endpoints - 
-        will return empty list while providing useful logs.
-        
-        Args:
-            company_name: Name of the biotech company
-            
+        FDA warning letters addressed to the company.
+
+        Uses the spreadsheet export behind fda.gov's warning-letter search
+        (the page itself is rendered client-side, so scraping it finds nothing).
+        The search is full-text, so results are filtered to letters whose
+        recipient is the company itself, not ones that merely mention it.
+
         Returns:
-            List of warning letter information or empty list on failure
+            List of {'date', 'title', 'company_name', 'issuing_office', 'is_closed', 'posted_date', 'source'}
         """
         logger.info(f"Fetching FDA warning letters for {company_name}")
-        
-        # Check cache first with robust error handling
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_warnings.json")
-        cache_age = float('inf')
-        
-        if os.path.exists(cache_file):
+        safe = re.sub(r'[^A-Za-z0-9_-]+', '_', company_name)
+        cache_file = os.path.join(self.cache_dir, f"{safe}_warnings_v2.json")
+        if cache_age_days(cache_file) < max_age_days:
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
-                # Use cache if less than 30 days old
-                if cache_age < 30:
-                    try:
-                        with open(cache_file, 'r') as f:
-                            return json.load(f)
-                    except (json.JSONDecodeError, Exception) as e:
-                        logger.warning(f"Error reading cache: {str(e)}. Fetching fresh data.")
-            except OSError:
-                logger.warning("Could not determine cache file age")
-        
-        # From debug logs, we observed all warning letter endpoints returning 404
-        # Instead of just returning an empty list, let's try to check the actual FDA website directly
-        
-        warning_letters = []
-        
-        # Check FDA website directly (not the search API)
-        # The warning letters URL structure may have changed - try a direct approach
-        try:
-            # Try the main warning letters page
-            main_url = "https://www.fda.gov/inspections-compliance-enforcement-and-criminal-investigations/compliance-actions-and-activities/warning-letters"
-            
-            # Only make this request if we don't already have a cached empty result
-            if not os.path.exists(cache_file) or cache_age > 30:
-                soup = self._fetch_fda_website(main_url)
-                
-                if soup:
-                    logger.info("Successfully connected to FDA warning letters main page")
-                    # The site structure may have changed - we'd need to manually inspect
-                    # For now, log this information and return an empty list
-                    logger.info("FDA website structure may have changed for warning letters")
-                else:
-                    logger.warning("Failed to access FDA warning letters page")
-        except Exception as e:
-            logger.error(f"Error accessing FDA warning letters: {str(e)}")
-        
-        # Cache empty result to prevent repeated failures
-        try:
-            with open(cache_file, 'w') as f:
-                json.dump(warning_letters, f)
-        except Exception as e:
-            logger.error(f"Error caching warning letters: {str(e)}")
-        
-        return warning_letters
-    
-    def _fetch_clinical_holds(self, company_name):
+                with open(cache_file, 'r') as f:
+                    return json.load(f)
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        params = {'search_api_fulltext': company_name, 'order': '', 'page': '', '_format': 'xlsx'}
+        response = self._fetch_with_retry(self.WARNING_LETTER_EXPORT, params=params)
+        if response is None or response.status_code != 200:
+            raise RuntimeError(f"warning letter export failed ({getattr(response, 'status_code', 'no response')})")
+
+        letters = []
+        if response.content:
+            df = pd.read_excel(io.BytesIO(response.content))
+            for _, row in df.iterrows():
+                recipient = str(row.get('Company Name') or '')
+                if not sponsor_matches(recipient, company_name):
+                    continue
+                issued = pd.to_datetime(row.get('Letter Issue Date'), errors='coerce')
+                posted = pd.to_datetime(row.get('Posted Date'), errors='coerce')
+                letters.append({
+                    'date': issued.strftime('%Y-%m-%d') if not pd.isna(issued) else None,
+                    'posted_date': posted.strftime('%Y-%m-%d') if not pd.isna(posted) else None,
+                    'title': str(row.get('Subject') or '').strip(),
+                    'company_name': recipient.strip(),
+                    'issuing_office': str(row.get('Issuing Office') or '').strip(),
+                    'is_closed': not pd.isna(row.get('Closeout Letter')),
+                    'source': 'fda.gov warning letters',
+                })
+        letters.sort(key=lambda x: x.get('date') or '', reverse=True)
+
+        with open(cache_file, 'w') as f:
+            json.dump(letters, f)
+        mark_cache_fetched(cache_file)
+        return letters
+
+    def _fetch_clinical_holds(self, company_name, cik=None):
         """
-        Search for clinical holds in press releases.
-        This is challenging as there's no direct FDA API for clinical holds.
-        Implements a basic search using a news API service.
-        
-        Args:
-            company_name: Name of the biotech company
-            
+        Clinical holds disclosed in the company's 8-K filings.
+
+        FDA doesn't publish clinical holds, but companies must disclose
+        material ones, so this searches SEC full-text search for 8-Ks that
+        mention a clinical hold being placed or lifted (needs the CIK).
+
         Returns:
-            List of clinical hold information (may be incomplete)
+            List of holds: {'date_placed', 'program', 'is_resolved', 'date_lifted', 'partial', 'text', 'url', 'source'}
         """
-        logger.info(f"Searching for clinical holds for {company_name}")
-        
-        # Check cache first
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_holds.json")
-        cache_age = float('inf')
-        
-        if os.path.exists(cache_file):
-            try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
-                if cache_age < 30:
-                    try:
-                        with open(cache_file, 'r') as f:
-                            return json.load(f)
-                    except (json.JSONDecodeError, Exception) as e:
-                        logger.warning(f"Error reading cache: {str(e)}. Fetching fresh data.")
-            except OSError:
-                logger.warning("Could not determine cache file age")
-        
-        # Since this would normally require a premium news API or extensive web scraping,
-        # we'll return an empty result with appropriate logging
-        
-        logger.info(f"No direct FDA API for clinical holds exists. To implement a full solution, "
-                  "a news API or extensive SEC filing analysis would be required.")
-        
-        clinical_holds = []
-        
-        # Cache the results
-        try:
-            with open(cache_file, 'w') as f:
-                json.dump(clinical_holds, f)
-        except Exception as e:
-            logger.error(f"Error caching clinical holds: {str(e)}")
-        
-        return clinical_holds
-    
+        if not cik:
+            logger.info("No CIK available; skipping clinical-hold search in SEC filings")
+            return []
+        return ClinicalHoldFetcher().fetch_holds(cik)
+
     def _fetch_recalls(self, company_name):
         """
         Fetch product recalls from FDA - FIXED BASED ON DEBUG LOGS.
@@ -464,7 +557,7 @@ class FDADataFetcher:
         
         if os.path.exists(cache_file):
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
+                cache_age = cache_age_days(cache_file)
                 if cache_age < 30:
                     try:
                         with open(cache_file, 'r') as f:
@@ -537,6 +630,7 @@ class FDADataFetcher:
             try:
                 with open(cache_file, 'w') as f:
                     json.dump(recalls, f)
+                mark_cache_fetched(cache_file)
             except Exception as e:
                 logger.error(f"Error caching recalls: {str(e)}")
                 
@@ -548,140 +642,233 @@ class FDADataFetcher:
             try:
                 with open(cache_file, 'w') as f:
                     json.dump([], f)
+                mark_cache_fetched(cache_file)
             except Exception:
                 pass
             return []
     
     def _fetch_complete_response_letters(self, company_name):
         """
-        Search for Complete Response Letters (CRLs).
-        Similar to clinical holds, there's no direct FDA API for this.
-        
+        Fetch Complete Response Letters from openFDA's CRL transparency dataset
+        (https://api.fda.gov/transparency/crl.json, published by FDA since 2025).
+
+        Each record says whether the application was later approved
+        ('approval_status': 'Approved') or is still unapproved.
+
         Args:
             company_name: Name of the biotech company
-            
+
         Returns:
-            List of CRL information (may be incomplete)
+            List of CRL dicts (date, application_number, approval_status, ...)
         """
-        logger.info(f"Searching for Complete Response Letters for {company_name}")
-        
-        # Check cache first
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_crls.json")
-        cache_age = float('inf')
-        
-        if os.path.exists(cache_file):
+        logger.info(f"Fetching Complete Response Letters for {company_name}")
+
+        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_crls_v2.json")
+        if cache_age_days(cache_file) < 7:
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
-                if cache_age < 30:
-                    try:
-                        with open(cache_file, 'r') as f:
-                            return json.load(f)
-                    except (json.JSONDecodeError, Exception) as e:
-                        logger.warning(f"Error reading cache: {str(e)}. Fetching fresh data.")
-            except OSError:
-                logger.warning("Could not determine cache file age")
-        
-        # No direct FDA API exists for this - would require news API or SEC filing analysis
-        logger.info(f"No direct FDA API for Complete Response Letters exists. To implement a full solution, "
-                  "a news API or extensive SEC filing analysis would be required.")
-        
+                with open(cache_file, 'r') as f:
+                    return json.load(f)
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning(f"Error reading CRL cache: {e}. Fetching fresh data.")
+
+        def query(name):
+            data = self._fetch_openfda_data('transparency/crl.json', {
+                'search': f'company_name:"{name}"',
+                'limit': 100,
+            })
+            return data.get('results', []) if data else []
+
+        results = query(company_name)
+
+        # "Regeneron" won't phrase-match if the user typed a longer name the FDA
+        # spells differently; retry with the distinctive first word, but only
+        # keep companies whose name starts with it.
+        first = company_name.split()[0] if company_name.split() else ''
+        if not results and len(first) >= 5 and first.lower() != company_name.lower():
+            results = [r for r in query(first)
+                       if (r.get('company_name') or '').lower().startswith(first.lower())]
+
         crls = []
-        
-        # Cache the results
+        seen = set()
+        for r in results:
+            app = r.get('application_number')
+            app = app[0] if isinstance(app, list) and app else app
+            key = (app, r.get('letter_date'))
+            if key in seen:
+                continue
+            seen.add(key)
+            date = r.get('letter_date') or ''
+            try:
+                iso_date = datetime.strptime(date, '%m/%d/%Y').strftime('%Y-%m-%d')
+            except ValueError:
+                iso_date = date
+            crls.append({
+                'date': iso_date,
+                'application_number': app,
+                'approval_status': r.get('approval_status'),
+                'is_resolved': (r.get('approval_status') or '').lower() == 'approved',
+                'letter_type': r.get('letter_type'),
+                'company_name': r.get('company_name'),
+                'file_name': r.get('file_name'),
+            })
+        crls.sort(key=lambda c: c['date'], reverse=True)
+
         try:
             with open(cache_file, 'w') as f:
                 json.dump(crls, f)
-        except Exception as e:
-            logger.error(f"Error caching CRLs: {str(e)}")
-        
+            mark_cache_fetched(cache_file)
+        except OSError as e:
+            logger.error(f"Error caching CRLs: {e}")
+
         return crls
-    
-    def _fetch_upcoming_fda_dates(self, company_name):
+
+    def _fetch_upcoming_fda_dates(self, company_name, cik=None):
         """
-        Fetch upcoming FDA decision dates (PDUFA dates).
-        
-        Args:
-            company_name: Name of the biotech company
-            
+        PDUFA goal dates the company disclosed in 8-K press releases (last 2 years).
+
+        FDA doesn't publish goal dates, so sponsor disclosures are the
+        primary free source. Past dates are kept too (catalyst history).
+
         Returns:
-            List of upcoming FDA dates
+            [{'date', 'drug_name', 'event_type', 'date_approximate', 'text', 'url', 'source', ...}]
         """
-        logger.info(f"Searching for upcoming FDA dates for {company_name}")
-        
-        # Check cache first
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_fda_dates.json")
-        cache_age = float('inf')
-        
-        if os.path.exists(cache_file):
+        if not cik:
+            logger.info("No CIK available; skipping PDUFA date search in SEC filings")
+            return []
+        return PDUFAFetcher().fetch_pdufa_dates(cik)
+
+    FEDERAL_REGISTER_URL = "https://www.federalregister.gov/api/v1/documents.json"
+
+    @rate_limit(30)
+    def _federal_register_search(self, term, since):
+        params = {
+            'conditions[agencies][]': 'food-and-drug-administration',
+            'conditions[type][]': 'NOTICE',
+            'conditions[term]': term,
+            'conditions[publication_date][gte]': since,
+            'per_page': 50,
+            'order': 'newest',
+            'fields[]': ['title', 'publication_date', 'abstract', 'html_url', 'document_number', 'dates',
+                         'raw_text_url'],
+        }
+        response = self.session.get(self.FEDERAL_REGISTER_URL, params=params, timeout=self.timeout)
+        response.raise_for_status()
+        return response.json().get('results', []) or []
+
+    @staticmethod
+    def parse_adcomm_notice(notice, company_name):
+        """
+        One advisory-committee meeting notice -> catalyst dict, or None if the
+        company isn't the subject (VRBPAC strain-selection meetings, etc.).
+
+        Notices say e.g. "The committee will discuss the Biologics License
+        Application (BLA) 125781 from Sarepta Therapeutics, Inc. for
+        delandistrogene moxeparvovec with the requested indication ..."
+        """
+        abstract = re.sub(r'\s+', ' ', (notice.get('abstract') or '') + ' ' + (notice.get('agenda') or ''))
+        first = (re.findall(r'[A-Za-z0-9]+', company_name or '') or [''])[0]
+        if not first or not re.search(r'\b' + re.escape(first), abstract, re.I):
+            return None
+
+        drug = None
+        stop = r'(?=\s+with\b|\s+for the\b|\s+to prevent\b|\s+in\s|\s*\(|[,.;]|$)'
+        not_product = r'(?!(?:the\s+)?(?:proposed\s+)?(?:treatment|prevention|use|indication|patients|adults)\b)'
+        patterns = (
+            # "... sBLA 125387, aflibercept solution for intravitreal injection, submitted by Regeneron ..."
+            (r'application\s*(?:\([A-Za-z]+\))?\s*\d+,\s+(?:for\s+)?([^,;(]{3,120})(?:\s*\([^)]*\))?[^,;]{0,60}?,\s+(?:submitted|sponsored)\s+by\s+([^,;]{2,80})', 2, 1),
+            # "... NDA 215887, for tofersen (BIIB067) intrathecal injection, submitted by Biogen Inc., ..."
+            (r'\bfor\s+' + not_product + r'([^,;(]{3,120})(?:\s*\([^)]*\))?[^,;]{0,60}?,\s+(?:submitted|sponsored)\s+by\s+([^,;]{2,80})', 2, 1),
+            # "... BLA 125781 from Sarepta Therapeutics, Inc. for delandistrogene moxeparvovec with ..."
+            # "... an EUA request by Novavax for a vaccine to prevent COVID-19 ..."
+            (r'\b(?:from|by)\s+(.{2,80}?)\s+for\s+(?:an?\s+|the\s+)?' + not_product + r'(.+?)' + stop, 1, 2),
+        )
+        for rx, company_group, drug_group in patterns:
+            for m in re.finditer(rx, abstract):
+                if sponsor_matches(m.group(company_group), company_name):
+                    drug = re.sub(r'\s*\(.*$', '', m.group(drug_group)).strip()
+                    for _ in range(4):   # "aflibercept solution for intravitreal injection" -> "aflibercept"
+                        drug = re.sub(r'\s+(?:solution|injection|tablets?|capsules?|suspension|lipid complex|intrathecal|intravenous|subcutaneous|intravitreal|oral|for\s.*)$', '', drug, flags=re.I).strip()
+                    if drug.lower() in ('vaccine', 'a vaccine', 'the vaccine'):
+                        target = re.search(r'\bto prevent\s+([A-Za-z0-9-]+)', abstract[m.end():m.end() + 80])
+                        drug = f"{target.group(1)} vaccine" if target else drug
+                    break
+            if drug:
+                break
+        if drug is None:
+            # "... the EUA of the Moderna COVID-19 mRNA vaccine to include ..."
+            m = re.search(r'\b(?:of|for|on)\s+(?:the\s+)?(' + re.escape(first) + r'[^,.;]{0,60}?)(?=\s+to\b|\s+for\b|[,.;])',
+                          abstract, re.I)
+            if not m:
+                return None
+            drug = m.group(1).strip()
+
+        when = None
+        dates_text = notice.get('dates') or abstract
+        dm = re.search(r'\b(January|February|March|April|May|June|July|August|September|October|November|December)'
+                       r'\s+(\d{1,2})(?:\s*(?:,|and|-|through)\s*(?:[A-Z][a-z]+\s+)?\d{1,2})?,\s*(20\d\d)', dates_text)
+        if dm:
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
-                if cache_age < 7:  # These dates change frequently
-                    try:
-                        with open(cache_file, 'r') as f:
-                            return json.load(f)
-                    except (json.JSONDecodeError, Exception) as e:
-                        logger.warning(f"Error reading cache: {str(e)}. Fetching fresh data.")
-            except OSError:
-                logger.warning("Could not determine cache file age")
-        
-        # No direct FDA API for this exists
-        logger.info(f"No direct FDA API for upcoming FDA dates exists. To implement a full solution, "
-                  "scraping a third-party site like BioPharmCatalyst would be required.")
-        
-        upcoming_dates = []
-        
-        # Cache the results
-        try:
-            with open(cache_file, 'w') as f:
-                json.dump(upcoming_dates, f)
-        except Exception as e:
-            logger.error(f"Error caching FDA dates: {str(e)}")
-        
-        return upcoming_dates
-    
-    def _fetch_advisory_committee_meetings(self, company_name):
+                when = datetime.strptime(f"{dm.group(1)} {dm.group(2)} {dm.group(3)}", '%B %d %Y').strftime('%Y-%m-%d')
+            except ValueError:
+                when = None
+        if not when:
+            return None
+        committee = (notice.get('title') or '').split(';')[0].strip()
+        return {
+            'date': when,
+            'drug_name': drug[:80],
+            'event_type': 'Advisory Committee',
+            'committee': committee,
+            'indication': '',
+            'date_approximate': False,
+            'text': abstract[:400],
+            'url': notice.get('html_url', ''),
+            'source': 'Federal Register',
+            'drug_identified': True,
+        }
+
+    def _fetch_advisory_committee_meetings(self, company_name, years=5, max_age_days=7):
         """
-        Fetch FDA advisory committee meetings related to the company.
-        
-        Args:
-            company_name: Name of the biotech company
-            
+        FDA advisory committee meetings about the company's products.
+
+        Uses the Federal Register API (free, no key): FDA must publish each
+        meeting notice at least 15 days ahead (21 CFR 14.20), and the abstract
+        names the applicant and product.
+
         Returns:
-            List of advisory committee meetings
+            List of {'date', 'drug_name', 'event_type': 'Advisory Committee', 'committee', 'url', ...}
         """
-        logger.info(f"Fetching advisory committee meetings for {company_name}")
-        
-        # Check cache first
-        cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_adcomm.json")
-        cache_age = float('inf')
-        
-        if os.path.exists(cache_file):
-            try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
-                if cache_age < 30:
-                    try:
-                        with open(cache_file, 'r') as f:
-                            return json.load(f)
-                    except (json.JSONDecodeError, Exception) as e:
-                        logger.warning(f"Error reading cache: {str(e)}. Fetching fresh data.")
-            except OSError:
-                logger.warning("Could not determine cache file age")
-        
-        # Would require scraping FDA advisory committee calendar
-        logger.info(f"No direct FDA API for advisory committee meetings exists. To implement a full solution, "
-                  "scraping the FDA advisory committee calendar would be required.")
-        
-        adcomm_meetings = []
-        
-        # Cache the results
-        try:
-            with open(cache_file, 'w') as f:
-                json.dump(adcomm_meetings, f)
-        except Exception as e:
-            logger.error(f"Error caching advisory committee meetings: {str(e)}")
-        
-        return adcomm_meetings
-    
+        safe = re.sub(r'[^A-Za-z0-9_-]+', '_', company_name)
+        cache_file = os.path.join(self.cache_dir, f"{safe}_adcomm_v8.json")
+        if cache_age_days(cache_file) < max_age_days:
+            with open(cache_file, 'r') as f:
+                return json.load(f)
+
+        first = (re.findall(r'[A-Za-z0-9]+', company_name) or [company_name])[0]
+        since = (datetime.now() - timedelta(days=365 * years)).strftime('%Y-%m-%d')
+        notices = self._federal_register_search(f'"advisory committee" "notice of meeting" {first}', since)
+        meetings, seen = [], set()
+        for notice in notices:
+            item = self.parse_adcomm_notice(notice, company_name)
+            if item is None and notice.get('raw_text_url'):
+                # Details are often only in the notice's "Agenda:" section
+                try:
+                    text = self._download(notice['raw_text_url']).text
+                    i = text.find('Agenda')
+                    if i >= 0:
+                        item = self.parse_adcomm_notice(dict(notice, agenda=text[i:i + 1500]), company_name)
+                except Exception as e:
+                    logger.debug(f"Could not read {notice.get('raw_text_url')}: {e}")
+            if item and (item['date'], item['drug_name'].lower()) not in seen:
+                seen.add((item['date'], item['drug_name'].lower()))
+                meetings.append(item)
+        meetings.sort(key=lambda x: x['date'])
+
+        with open(cache_file, 'w') as f:
+            json.dump(meetings, f)
+        mark_cache_fetched(cache_file)
+        return meetings
+
     def _fetch_orphan_drug_designations(self, company_name):
         """
         Fetch orphan drug designations for a company.
@@ -700,7 +887,7 @@ class FDADataFetcher:
         
         if os.path.exists(cache_file):
             try:
-                cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
+                cache_age = cache_age_days(cache_file)
                 if cache_age < 30:
                     try:
                         with open(cache_file, 'r') as f:
@@ -720,6 +907,7 @@ class FDADataFetcher:
         try:
             with open(cache_file, 'w') as f:
                 json.dump(orphan_drugs, f)
+            mark_cache_fetched(cache_file)
         except Exception as e:
             logger.error(f"Error caching orphan drug designations: {str(e)}")
         
@@ -841,12 +1029,13 @@ class FDADataFetcher:
             'warning_factors': penalty_explanations
         }
     
-    def fetch_regulatory_info(self, company_name):
+    def fetch_regulatory_info(self, company_name, cik=None):
         """
         Fetch comprehensive regulatory information for a biotech company.
-        
+
         Args:
             company_name: Name of the biotech company
+            cik: SEC CIK (optional; enables the clinical-hold search in 8-K filings)
             
         Returns:
             Dictionary of regulatory information and metrics
@@ -855,12 +1044,12 @@ class FDADataFetcher:
         
         try:
             # Check cache
-            cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_regulatory.json")
+            cache_file = os.path.join(self.cache_dir, f"{company_name.replace(' ', '_')}_{cik or 'nocik'}_regulatory_v5.json")
             cache_age = float('inf')
             
             if os.path.exists(cache_file):
                 try:
-                    cache_age = (datetime.now() - datetime.fromtimestamp(os.path.getmtime(cache_file))).days
+                    cache_age = cache_age_days(cache_file)
                     if cache_age < 7:  # Use cache if less than 7 days old
                         try:
                             with open(cache_file, 'r') as f:
@@ -882,19 +1071,24 @@ class FDADataFetcher:
             adcomm_meetings = []
             orphan_drugs = []
             
+            failed_sources = []
             try:
                 drug_approvals = self._fetch_drug_approvals(company_name)
+                failed_sources += [f"approvals:{e}" for e in getattr(self, 'approval_errors', [])]
             except Exception as e:
+                failed_sources.append('approvals')
                 logger.error(f"Error fetching drug approvals: {str(e)}")
             
             try:
                 warning_letters = self._fetch_warning_letters(company_name)
             except Exception as e:
+                failed_sources.append('warning_letters')
                 logger.error(f"Error fetching warning letters: {str(e)}")
             
             try:
-                clinical_holds = self._fetch_clinical_holds(company_name)
+                clinical_holds = self._fetch_clinical_holds(company_name, cik)
             except Exception as e:
+                failed_sources.append('clinical_holds')
                 logger.error(f"Error fetching clinical holds: {str(e)}")
             
             try:
@@ -908,13 +1102,15 @@ class FDADataFetcher:
                 logger.error(f"Error fetching complete response letters: {str(e)}")
             
             try:
-                upcoming_dates = self._fetch_upcoming_fda_dates(company_name)
+                upcoming_dates = self._fetch_upcoming_fda_dates(company_name, cik)
             except Exception as e:
+                failed_sources.append('pdufa_dates')
                 logger.error(f"Error fetching upcoming FDA dates: {str(e)}")
             
             try:
                 adcomm_meetings = self._fetch_advisory_committee_meetings(company_name)
             except Exception as e:
+                failed_sources.append('advisory_committees')
                 logger.error(f"Error fetching advisory committee meetings: {str(e)}")
             
             try:
@@ -930,7 +1126,9 @@ class FDADataFetcher:
                 'clinical_holds': clinical_holds,
                 'recalls': recalls,
                 'complete_response_letters': crls,
-                'upcoming_fda_dates': upcoming_dates,
+                # PDUFA goal dates and advisory-committee meetings form one catalyst list
+                'upcoming_fda_dates': sorted(list(upcoming_dates) + list(adcomm_meetings),
+                                             key=lambda x: x.get('date') or ''),
                 'advisory_committee_meetings': adcomm_meetings,
                 'orphan_drug_designations': orphan_drugs,
                 'approval_count': len(drug_approvals),
@@ -938,6 +1136,7 @@ class FDADataFetcher:
                 'clinical_hold_count': len(clinical_holds),
                 'recall_count': len(recalls),
                 'crl_count': len(crls),
+                'failed_sources': failed_sources,
                 'fetch_date': datetime.now().isoformat()
             }
             
@@ -976,6 +1175,7 @@ class FDADataFetcher:
             try:
                 with open(cache_file, 'w') as f:
                     json.dump(regulatory_data, f)
+                mark_cache_fetched(cache_file)
             except Exception as e:
                 logger.error(f"Error caching regulatory data: {str(e)}")
             

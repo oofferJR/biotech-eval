@@ -2,10 +2,11 @@
 
 # API Keys and credentials
 api_keys:
-  alpha_vantage: "RIZCZM2P8WDPA9LP"  # For stock data
-  sec_edgar: ""  # Usually doesn't require API key but may need user-agent
+  alpha_vantage: ""  # For stock data - prefer the ALPHA_VANTAGE_API_KEY env var
+  sec_edgar: ""  # No key needed; set SEC_USER_AGENT="Your Name you@email.com"
   clinical_trials: ""  # No key needed for ClinicalTrials.gov
   fda: ""  # OpenFDA API key (optional)
+  tiingo: ""  # Licensed market data for commercial use - prefer the TIINGO_API_KEY env var
 
 # Database configuration
 database:
@@ -68,3 +69,20 @@ output:
 logging:
   level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
   file: "biotech_eval.log"
+# Market data
+market_data:
+  source: "auto"                      # auto = Tiingo if TIINGO_API_KEY is set, else yfinance, else Alpha Vantage
+  alpha_vantage_fundamentals: false   # true = also pull AV income/balance/cash-flow (3 extra calls/ticker)
+  require_licensed: false             # true = never use personal-use-only sources (yfinance, AV free tier).
+                                      # Turn on for any commercial deployment.
+
+# How ratings are worded. "buy_sell" = Strong Buy ... Sell; "neutral" = descriptive
+# tiers (Very Strong ... Very Weak) for audiences where stock-specific buy/sell
+# recommendations are regulated (e.g. UK/EU). See README "Commercial use".
+reporting:
+  rating_style: "buy_sell"
+
+# Read-only HTTP API (python -m api). Prefer the BIOTECH_API_KEYS env var
+# ("key1,key2") over listing keys here. With no keys the API is open: local use only.
+api:
+  keys: []

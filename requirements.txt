@@ -1,0 +1,26 @@
+# Core pipeline
+requests>=2.31
+pandas>=2.0
+numpy>=1.24
+scipy>=1.10
+PyYAML>=6.0
+beautifulsoup4>=4.12
+yfinance>=0.2.40     # keyless market data (preferred over Alpha Vantage free tier)
+
+# Charts, reports, dashboard
+matplotlib>=3.7
+seaborn>=0.12
+fpdf2>=2.7
+XlsxWriter>=3.1
+dash>=2.14
+plotly>=5.18
+Flask>=2.3
+
+# Read-only HTTP API
+fastapi>=0.104
+uvicorn>=0.24
+
+# Tests
+pytest>=7.4
+httpx>=0.25          # FastAPI TestClient
+openpyxl>=3.1       # reading generated .xlsx in tests

@@ -14,6 +14,108 @@ from data_pipeline.utils import parse_number, safe_divide
 
 logger = logging.getLogger(__name__)
 
+# XBRL concept names to try, in order, for each standardized field.
+# Companies tag the same line item differently, so we fall back through aliases.
+SEC_CONCEPT_ALIASES = {
+    'cash_and_equivalents': [
+        'CashAndCashEquivalentsAtCarryingValue',
+        'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+        'Cash',
+    ],
+    'short_term_investments': [
+        'ShortTermInvestments',
+        'MarketableSecuritiesCurrent',
+        'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+    ],
+    'total_assets': ['Assets'],
+    'total_liabilities': ['Liabilities'],
+    'long_term_debt': ['LongTermDebt'],
+    'stockholders_equity': ['StockholdersEquity'],
+    'revenue': ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenue'],
+    'r_and_d_expenses': [
+        'ResearchAndDevelopmentExpense',
+        'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost',
+    ],
+    'sg_and_a_expenses': ['SellingGeneralAndAdministrativeExpense'],
+    'operating_expenses': ['OperatingExpenses', 'CostsAndExpenses'],
+    'operating_income': ['OperatingIncomeLoss'],
+    'net_income': ['NetIncomeLoss'],
+    'operating_cash_flow': ['NetCashProvidedByUsedInOperatingActivities'],
+}
+
+
+def _months_between(start, end):
+    """Approximate number of months in an XBRL duration (None if unknown)."""
+    try:
+        d0 = datetime.strptime(start, '%Y-%m-%d')
+        d1 = datetime.strptime(end, '%Y-%m-%d')
+    except (TypeError, ValueError):
+        return None
+    months = round((d1 - d0).days / 30.44)
+    return months if months > 0 else None
+
+
+def sec_periods_to_filings(periods):
+    """
+    Convert SECDataFetcher 'periods' output into flat filing dicts.
+
+    Each period maps XBRL concept -> {'value', 'start', 'form', ...}. Flow
+    items in 10-Qs are usually year-to-date, so the monthly burn rate is
+    derived from operating cash flow divided by that item's own duration.
+
+    Args:
+        periods: Dict of period end date -> metrics dict
+
+    Returns:
+        List of filing dicts with standardized keys
+    """
+    filings = []
+    for end_date, metrics in (periods or {}).items():
+        if not isinstance(metrics, dict):
+            continue
+
+        filing = {'filing_date': metrics.get('end_date', end_date), 'filing_type': ''}
+        forms = set()
+
+        for field, concepts in SEC_CONCEPT_ALIASES.items():
+            for concept in concepts:
+                entry = metrics.get(concept)
+                if entry is None:
+                    continue
+                if isinstance(entry, dict):
+                    filing[field] = parse_number(entry.get('value'))
+                    if entry.get('form'):
+                        forms.add(entry['form'])
+                    if field == 'operating_cash_flow':
+                        filing['operating_cash_flow_months'] = _months_between(
+                            entry.get('start'), metrics.get('end_date', end_date)
+                        )
+                else:
+                    filing[field] = parse_number(entry)
+                break
+
+        filing['filing_type'] = '10-K' if '10-K' in forms else (sorted(forms)[0] if forms else '')
+
+        # Cash runway should count marketable securities, not just cash:
+        # biotechs typically hold most of their liquidity in short-term securities.
+        if filing.get('cash_and_equivalents') is not None:
+            filing['liquid_assets'] = filing['cash_and_equivalents'] + (filing.get('short_term_investments') or 0)
+
+        ocf = filing.get('operating_cash_flow')
+        months = filing.get('operating_cash_flow_months') or (12 if filing['filing_type'] == '10-K' else 3)
+        if ocf is not None:
+            if ocf < 0:
+                filing['cash_burn_rate'] = abs(ocf) / months
+                filing['is_cash_flow_positive'] = False
+            else:
+                filing['cash_burn_rate'] = 0.0
+                filing['is_cash_flow_positive'] = True
+
+        filings.append(filing)
+
+    return filings
+
+
 class DataCleaner:
     """
     Class to clean and transform biotech company data from various sources.
@@ -42,26 +144,36 @@ class DataCleaner:
             'ticker': financial_data.get('ticker', ''),
             'filings': []
         }
-        
+
+        # SECDataFetcher returns XBRL values under 'periods' and only filing
+        # metadata (accession numbers, dates) under 'filings'. Convert the
+        # periods into the flat per-filing shape used below.
+        if financial_data.get('periods'):
+            raw_filings = sec_periods_to_filings(financial_data['periods'])
+            cleaned_data['filing_history'] = financial_data.get('filings', [])
+        else:
+            raw_filings = financial_data.get('filings', [])
+
         # Extract data from each filing
-        for filing in financial_data.get('filings', []):
+        for filing in raw_filings:
             cleaned_filing = {
                 'filing_type': filing.get('filing_type', ''),
                 'filing_date': filing.get('filing_date', ''),
                 'filing_url': filing.get('filing_url', '')
             }
-            
+
             # Clean financial metrics
             for key, value in filing.items():
                 if key not in ['filing_type', 'filing_date', 'filing_url']:
-                    cleaned_value = parse_number(value)
+                    cleaned_value = parse_number(value) if not isinstance(value, bool) else value
                     cleaned_filing[key] = cleaned_value
-            
+
             # Add calculated metrics
-            if 'cash_and_equivalents' in cleaned_filing and 'cash_burn_rate' in cleaned_filing:
-                if cleaned_filing['cash_burn_rate'] > 0:
-                    cleaned_filing['cash_runway_months'] = cleaned_filing['cash_and_equivalents'] / cleaned_filing['cash_burn_rate']
-            
+            cash = cleaned_filing.get('liquid_assets', cleaned_filing.get('cash_and_equivalents'))
+            burn = cleaned_filing.get('cash_burn_rate')
+            if cash is not None and burn is not None and burn > 0:
+                cleaned_filing['cash_runway_months'] = cash / burn
+
             cleaned_data['filings'].append(cleaned_filing)
         
         # Add latest filing data to top level
@@ -71,6 +183,7 @@ class DataCleaner:
             
             # Add key metrics
             cleaned_data['cash_and_equivalents'] = latest_filing.get('cash_and_equivalents')
+            cleaned_data['liquid_assets'] = latest_filing.get('liquid_assets')
             cleaned_data['r_and_d_expenses'] = latest_filing.get('r_and_d_expenses')
             cleaned_data['cash_burn_rate'] = latest_filing.get('cash_burn_rate')
             cleaned_data['cash_runway_months'] = latest_filing.get('cash_runway_months')
@@ -78,7 +191,8 @@ class DataCleaner:
             cleaned_data['total_liabilities'] = latest_filing.get('total_liabilities')
             cleaned_data['operating_expenses'] = latest_filing.get('operating_expenses')
             cleaned_data['net_income'] = latest_filing.get('net_income')
-            
+            cleaned_data['is_cash_flow_positive'] = latest_filing.get('is_cash_flow_positive')
+
             # Calculate additional ratios
             if cleaned_data['total_assets'] and cleaned_data['total_liabilities']:
                 cleaned_data['debt_to_asset_ratio'] = safe_divide(
@@ -113,7 +227,8 @@ class DataCleaner:
             'company_name': pipeline_data.get('company_name', ''),
             'total_trials': pipeline_data.get('total_trials', 0),
             'trials': [],
-            'drug_candidates': []
+            'drug_candidates': [],
+            'lead_sponsor_trials': pipeline_data.get('lead_sponsor_trials'),
         }
         
         # Clean trials data
@@ -127,11 +242,14 @@ class DataCleaner:
                 'completion_date': trial.get('completion_date', ''),
                 'conditions': trial.get('conditions', []),
                 'intervention_names': trial.get('intervention_names', []),
-                'progress': trial.get('progress', 0)
+                'progress': trial.get('progress', 0),
+                'primary_completion_date': trial.get('primary_completion_date', ''),
+                'lead_sponsor': trial.get('lead_sponsor'),
+                'is_lead_sponsor': trial.get('is_lead_sponsor'),
             }
             
             # Convert dates to consistent format
-            for date_field in ['start_date', 'completion_date']:
+            for date_field in ['start_date', 'completion_date', 'primary_completion_date']:
                 if cleaned_trial[date_field]:
                     try:
                         date_value = cleaned_trial[date_field]
@@ -151,7 +269,10 @@ class DataCleaner:
                 'highest_phase_str': drug.get('highest_phase_str', 'Unknown'),
                 'conditions': drug.get('conditions', []),
                 'status': drug.get('status', 'Unknown'),
-                'trials': drug.get('trials', [])
+                'trials': drug.get('trials', []),
+                'is_active': drug.get('is_active', True),
+                'last_activity': drug.get('last_activity'),
+                'aliases': drug.get('aliases', []),
             }
             
             cleaned_data['drug_candidates'].append(cleaned_drug)
@@ -216,18 +337,21 @@ class DataCleaner:
             cleaned_data['drug_approvals'].append(cleaned_approval)
         
         # Clean warning letters
-        for warning in regulatory_data.get('warning_letters', []):
+        for warning in regulatory_data.get('warning_letters', []) or []:
             cleaned_warning = {
                 'title': warning.get('title', ''),
                 'date': warning.get('date', ''),
                 'url': warning.get('url', ''),
-                'summary': warning.get('summary', '')
+                'summary': warning.get('summary', ''),
+                'issuing_office': warning.get('issuing_office', ''),
+                'is_closed': bool(warning.get('is_closed', False)),
             }
-            
+
             cleaned_data['warning_letters'].append(cleaned_warning)
-        
-        # Clean clinical holds (placeholder)
-        cleaned_data['clinical_holds'] = regulatory_data.get('clinical_holds', [])
+
+        # Clinical holds disclosed in SEC filings
+        cleaned_data['clinical_holds'] = list(regulatory_data.get('clinical_holds', []) or [])
+        cleaned_data['failed_sources'] = regulatory_data.get('failed_sources', []) or []
         
         # Clean recalls
         for recall in regulatory_data.get('recalls', []):
@@ -242,8 +366,8 @@ class DataCleaner:
             
             cleaned_data['recalls'].append(cleaned_recall)
         
-        # Clean CRLs (placeholder)
-        cleaned_data['complete_response_letters'] = regulatory_data.get('complete_response_letters', [])
+        # CRLs (from openFDA's CRL transparency dataset)
+        cleaned_data['complete_response_letters'] = regulatory_data.get('complete_response_letters', []) or []
         
         # Clean upcoming FDA dates
         for date_item in regulatory_data.get('upcoming_fda_dates', []):
@@ -251,7 +375,12 @@ class DataCleaner:
                 'date': date_item.get('date', ''),
                 'drug_name': date_item.get('drug_name', ''),
                 'event_type': date_item.get('event_type', ''),
-                'indication': date_item.get('indication', '')
+                'indication': date_item.get('indication', ''),
+                'date_approximate': bool(date_item.get('date_approximate', False)),
+                'text': date_item.get('text', ''),
+                'url': date_item.get('url', ''),
+                'source': date_item.get('source', ''),
+                'committee': date_item.get('committee', ''),
             }
             
             cleaned_data['upcoming_fda_dates'].append(cleaned_date)
@@ -268,6 +397,37 @@ class DataCleaner:
         
         return cleaned_data
     
+    @staticmethod
+    def holds_from_trials(hold_trials, as_of=None, stale_months=18):
+        """
+        Clinical holds from trials whose 'why stopped' cites one.
+
+        A suspended trial is an open hold (stale if the record hasn't been
+        updated in `stale_months`); a terminated/withdrawn one is a past hold.
+        """
+        as_of = as_of or datetime.now()
+        holds = []
+        for t in hold_trials or []:
+            status = (t.get('status') or '').lower()
+            updated = t.get('date')
+            if status == 'suspended':
+                try:
+                    old = (as_of - datetime.strptime(updated[:10], '%Y-%m-%d')).days > stale_months * 30.44
+                except (TypeError, ValueError):
+                    old = False
+                state = 'stale' if old else 'open'
+            else:
+                state = 'lifted' if status in ('recruiting', 'active, not recruiting', 'completed') else 'past'
+            holds.append({
+                'date_placed': None, 'date_lifted': None, 'last_mentioned': updated,
+                'is_resolved': state != 'open', 'status': state,
+                'program': ', '.join(t.get('interventions') or []) or t.get('nct_id'),
+                'codes': [], 'partial': 'partial' in (t.get('why_stopped') or '').lower(),
+                'text': t.get('why_stopped'), 'url': f"https://clinicaltrials.gov/study/{t.get('nct_id')}",
+                'source': 'ClinicalTrials.gov',
+            })
+        return holds
+
     def clean_stock_data(self, stock_data):
         """
         Clean and standardize stock market data.

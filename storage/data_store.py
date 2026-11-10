@@ -15,6 +15,23 @@ from data_pipeline.utils import create_directory
 
 logger = logging.getLogger(__name__)
 
+
+def _json_default(obj):
+    """Serialize numpy scalars, sets, and dates that json can't handle natively."""
+    try:
+        import numpy as np
+        if isinstance(obj, np.generic):
+            return obj.item()
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+    except ImportError:
+        pass
+    if isinstance(obj, (set, tuple)):
+        return list(obj)
+    if hasattr(obj, 'isoformat'):
+        return obj.isoformat()
+    return str(obj)
+
 class DataStore:
     """
     Class to store and retrieve biotech company data.
@@ -120,8 +137,8 @@ class DataStore:
             result = cursor.fetchone()
             
             # Convert data to JSON
-            data_json = json.dumps(company_data)
-            scores_json = json.dumps(company_data.get('scores', {}))
+            data_json = json.dumps(company_data, default=_json_default)
+            scores_json = json.dumps(company_data.get('scores', {}), default=_json_default)
             now = datetime.now().isoformat()
             
             if result:

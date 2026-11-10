@@ -1,3 +1,4 @@
+import math
 """
 Biotech Company Scoring Model
 
@@ -36,7 +37,7 @@ class BiotechScorer:
         }
         
         # Set weights from config or use defaults
-        self.weights = self.default_weights
+        self.weights = dict(self.default_weights)
         if config and 'weights' in config:
             self.weights.update(config['weights'])
             
@@ -46,6 +47,12 @@ class BiotechScorer:
             for key in self.weights:
                 self.weights[key] = (self.weights[key] / weight_sum) * 100
                 
+        # Minimum share of (weighted) categories backed by data before a
+        # Buy/Hold/Sell rating is given
+        self.min_coverage_for_rating = (config or {}).get('min_coverage_for_rating', 0.65)
+        # 'buy_sell' (default) or 'neutral' wording; see NEUTRAL_RATINGS
+        self.rating_style = (config or {}).get('rating_style') or 'buy_sell'
+        
         # Financial metrics thresholds
         self.financial_thresholds = {
             'cash_runway_months': {
@@ -112,19 +119,35 @@ class BiotechScorer:
             management_score = self._score_management(company_data.get('management', {}))
             scores['category_scores']['management'] = management_score
             
-            # Calculate weighted overall score
+            # Calculate weighted overall score. Categories with no data are left
+            # out and the remaining weights re-normalized, so a missing source
+            # (e.g. no market data API key) doesn't count as a score of zero.
+            scored = {c: i for c, i in scores['category_scores'].items() if i.get('has_data', True)}
+            available_weight = sum(self.weights.get(c, 0) for c in scored)
             overall_score = 0
             for category, score_info in scores['category_scores'].items():
-                category_score = score_info.get('score', 0)
-                weight = self.weights.get(category, 0)
-                weighted_score = (category_score * weight) / 100
+                if category not in scored or available_weight == 0:
+                    scores['scores'][category] = None
+                    continue
+                weight = self.weights.get(category, 0) * 100 / available_weight
+                weighted_score = (score_info.get('score', 0) * weight) / 100
                 overall_score += weighted_score
                 scores['scores'][category] = weighted_score
             
             scores['overall_score'] = overall_score
+            scores['data_coverage'] = available_weight / sum(self.weights.values()) if self.weights else 0
+            scores['missing_categories'] = [c for c in scores['category_scores'] if c not in scored]
             
-            # Determine score rating
+            # Determine score rating. With too little of the model backed by
+            # real data, a Buy/Sell call would mostly reflect defaults.
             scores['rating'] = self._determine_rating(overall_score)
+            if scores['data_coverage'] < self.min_coverage_for_rating:
+                scores['rating'] = 'Insufficient Data'
+            # rating_signal keeps the canonical tier (for colors and sorting);
+            # rating is what's shown, in the configured wording
+            scores['rating_signal'] = scores['rating']
+            if self.rating_style == 'neutral':
+                scores['rating'] = self.NEUTRAL_RATINGS.get(scores['rating'], scores['rating'])
             
             # Generate SWOT analysis
             scores['strengths'] = self._identify_strengths(scores)
@@ -158,6 +181,7 @@ class BiotechScorer:
         }
         
         if not financial_data:
+            score_info['has_data'] = False
             score_info['explanation'] = "Insufficient financial data for scoring."
             return score_info
         
@@ -166,7 +190,10 @@ class BiotechScorer:
         
         # Check cash runway
         runway_months = financial_data.get('cash_runway_months')
-        if runway_months is not None:
+        if financial_data.get('is_cash_flow_positive'):
+            base_score += 30
+            factors.append("Cash-flow positive - operations are self-funding (+30)")
+        elif runway_months is not None:
             thresholds = self.financial_thresholds['cash_runway_months']
             
             if runway_months >= thresholds['excellent']:
@@ -282,82 +309,72 @@ class BiotechScorer:
         }
         
         if not pipeline_data:
+            score_info['has_data'] = False
             score_info['explanation'] = "Insufficient pipeline data for scoring."
             return score_info
         
-        base_score = 50  # Start with neutral score
+        # Bounded components that add up to at most 100, so a score of 100
+        # takes a deep, mature, diverse pipeline rather than a handful of
+        # late-stage assets (the old stepped bonuses saturated at ~8 assets).
+        base_score = 0
         factors = []
-        
-        # Check pipeline maturity score
+
+        # Maturity (0-25)
         maturity_score = pipeline_data.get('pipeline_maturity_score')
         if maturity_score is not None:
-            # Weight this heavily as it's a comprehensive metric
-            weighted_maturity = maturity_score * 0.4  # 40% weight
-            base_score = base_score * 0.6 + weighted_maturity  # 60% original score + 40% maturity
-            factors.append(f"Pipeline maturity score: {maturity_score:.1f}")
-        
-        # Check pipeline diversity score
+            points = 0.25 * maturity_score
+            base_score += points
+            factors.append(f"Pipeline maturity {maturity_score:.0f}/100 (+{points:.1f})")
+
+        # Depth (0-45): expected number of future approvals, log-scaled so
+        # 1 -> 14, 2 -> 22, 4 -> 33, 8+ -> 45
+        total_candidates = len(pipeline_data.get('drug_candidates', []))
+        late_stage_count = pipeline_data.get('late_stage_candidate_count')
+        if late_stage_count is None:
+            trials_by_phase = pipeline_data.get('trials_by_phase', {})
+            late_stage_count = sum(trials_by_phase.get(k, 0) for k in ('phase_2', 'phase_2_3', 'phase_3', 'nda_bla'))
+        expected = pipeline_data.get('expected_approvals')
+        if expected is None:
+            expected = 0.35 * late_stage_count + 0.08 * max(0, total_candidates - late_stage_count)
+        depth = 45 * min(1.0, math.log2(1 + expected) / math.log2(9))
+        base_score += depth
+        factors.append(f"{total_candidates} active candidates, ~{expected:.1f} expected approvals (+{depth:.1f})")
+
+        # Diversity (0-15)
         diversity_score = pipeline_data.get('pipeline_diversity_score')
         if diversity_score is not None:
-            if diversity_score >= 70:
-                base_score += 15
-                factors.append(f"Highly diverse pipeline across indications and mechanisms (+15)")
-            elif diversity_score >= 50:
-                base_score += 10
-                factors.append(f"Good pipeline diversity (+10)")
-            elif diversity_score < 30:
-                base_score -= 10
-                factors.append(f"Limited pipeline diversity - concentrated risk (-10)")
-        
-        # Check late-stage candidates (Phase 2 and beyond)
-        trials_by_phase = pipeline_data.get('trials_by_phase', {})
-        late_stage_count = sum([
-            trials_by_phase.get('phase_2', 0),
-            trials_by_phase.get('phase_2_3', 0),
-            trials_by_phase.get('phase_3', 0),
-            trials_by_phase.get('nda_bla', 0)
-        ])
-        
-        if late_stage_count >= 3:
-            base_score += 20
-            factors.append(f"{late_stage_count} late-stage candidates (Phase 2+) (+20)")
-        elif late_stage_count >= 1:
-            base_score += 10
-            factors.append(f"{late_stage_count} late-stage candidates (Phase 2+) (+10)")
-        elif late_stage_count == 0:
-            base_score -= 10
-            factors.append(f"No late-stage candidates (Phase 2+) (-10)")
-        
-        # Check total pipeline size
-        total_candidates = len(pipeline_data.get('drug_candidates', []))
-        if total_candidates >= 5:
-            base_score += 10
-            factors.append(f"Large pipeline with {total_candidates} drug candidates (+10)")
-        elif total_candidates <= 1:
-            base_score -= 15
-            factors.append(f"Very small pipeline with only {total_candidates} drug candidates (-15)")
-        
-        # Check average trial progress
-        avg_progress = pipeline_data.get('average_trial_progress')
-        if avg_progress is not None:
-            if avg_progress > 70:
-                base_score += 10
-                factors.append(f"Advanced stage of development across trials (+10)")
-            elif avg_progress < 30:
+            points = 0.15 * diversity_score
+            base_score += points
+            factors.append(f"Diversity {diversity_score:.0f}/100 (+{points:.1f})")
+            if diversity_score < 30:
                 base_score -= 5
-                factors.append(f"Early stage of development across trials (-5)")
-        
-        # Check lead candidates
+                factors.append("Concentrated in few indications (-5)")
+
+        # Lead asset (0-10)
         lead_candidates = pipeline_data.get('lead_candidates', [])
         if lead_candidates:
-            lead_candidate = lead_candidates[0]
-            if lead_candidate.get('highest_phase_str') in ['Phase 3', 'NDA/BLA']:
-                base_score += 15
-                factors.append(f"Lead candidate in Phase 3 or regulatory review (+15)")
-            elif lead_candidate.get('highest_phase_str') in ['Phase 2', 'Phase 2/3']:
+            lead_phase = lead_candidates[0].get('highest_phase_str')
+            if lead_phase in ('Phase 3', 'NDA/BLA'):
+                base_score += 10
+                factors.append("Lead candidate in Phase 3 or regulatory review (+10)")
+            elif lead_phase in ('Phase 2', 'Phase 2/3'):
                 base_score += 5
-                factors.append(f"Lead candidate in Phase 2 (+5)")
-        
+                factors.append("Lead candidate in Phase 2 (+5)")
+
+        # Execution (0-5)
+        avg_progress = pipeline_data.get('average_trial_progress')
+        if avg_progress is not None and avg_progress > 70:
+            base_score += 5
+            factors.append("Trials well advanced toward readout (+5)")
+
+        # Concentration risk
+        if late_stage_count == 0:
+            base_score -= 10
+            factors.append("No late-stage candidates (Phase 2+) (-10)")
+        if total_candidates <= 1:
+            base_score -= 15
+            factors.append(f"Single-asset pipeline ({total_candidates} candidate) (-15)")
+
         # Ensure score is in 0-100 range
         final_score = max(0, min(100, base_score))
         
@@ -398,6 +415,7 @@ class BiotechScorer:
         }
         
         if not regulatory_data:
+            score_info['has_data'] = False
             score_info['explanation'] = "Insufficient regulatory data for scoring."
             return score_info
         
@@ -419,23 +437,49 @@ class BiotechScorer:
             base_score += points
             factors.append(f"{approval_count} recent drug approvals (+{points})")
         
-        # Check warning letters
-        warning_count = regulatory_data.get('recent_warning_count', 0)
+        # Warning letters (last 3 years). A close-out letter means FDA
+        # confirmed the issues were fixed, so those weigh less.
+        warning_count = regulatory_data.get('recent_warning_count', 0) or 0
         if warning_count > 0:
-            points = min(30, warning_count * 10)
+            open_count = regulatory_data.get('open_recent_warning_count', warning_count) or 0
+            closed_count = warning_count - open_count
+            points = min(30, open_count * 10 + closed_count * 4)
             base_score -= points
-            factors.append(f"{warning_count} recent FDA warning letters (-{points})")
+            detail = f"{open_count} open" + (f", {closed_count} closed out" if closed_count else "")
+            factors.append(f"{warning_count} recent FDA warning letters ({detail}) (-{points})")
+
+        # Clinical holds: an active hold stops a program; a lifted one is a
+        # past delay; a 'stale' one hasn't been mentioned in 18 months.
+        if 'active_clinical_hold_count' in regulatory_data:
+            active = regulatory_data.get('active_clinical_hold_count', 0) or 0
+            lifted = regulatory_data.get('recently_lifted_hold_count', 0) or 0
+            stale = regulatory_data.get('stale_clinical_hold_count', 0) or 0
+            points = min(40, 20 * active) + min(10, 5 * lifted) + min(6, 3 * stale)
+            if points:
+                base_score -= points
+                parts = [f"{n} {label}" for n, label in ((active, 'active'), (lifted, 'recently lifted'),
+                                                       (stale, 'unconfirmed/stale')) if n]
+                factors.append(f"Clinical holds: {', '.join(parts)} (-{points})")
+        else:
+            hold_count = regulatory_data.get('clinical_hold_count', 0)
+            if hold_count > 0:
+                points = min(40, hold_count * 20)
+                base_score -= points
+                factors.append(f"{hold_count} clinical holds (-{points})")
         
-        # Check clinical holds
-        hold_count = regulatory_data.get('clinical_hold_count', 0)
-        if hold_count > 0:
-            points = min(40, hold_count * 20)
-            base_score -= points
-            factors.append(f"{hold_count} clinical holds (-{points})")
-        
-        # Check Complete Response Letters
+        # Check Complete Response Letters. A recent CRL on an application that
+        # is still unapproved is a real setback; an old one that was later
+        # approved is mostly history.
         crl_count = regulatory_data.get('crl_count', 0)
-        if crl_count > 0:
+        if 'unresolved_recent_crl_count' in regulatory_data:
+            unresolved = regulatory_data.get('unresolved_recent_crl_count', 0)
+            other = max(0, crl_count - unresolved)
+            points = min(40, unresolved * 15 + other * 3)
+            if points:
+                base_score -= points
+                detail = f"{unresolved} recent unresolved" + (f", {other} older/resolved" if other else "")
+                factors.append(f"Complete Response Letters: {detail} (-{points})")
+        elif crl_count > 0:
             points = min(40, crl_count * 20)
             base_score -= points
             factors.append(f"{crl_count} Complete Response Letters (-{points})")
@@ -486,6 +530,7 @@ class BiotechScorer:
         }
         
         if not market_data:
+            score_info['has_data'] = False
             score_info['explanation'] = "Insufficient market data for scoring."
             return score_info
         
@@ -522,7 +567,7 @@ class BiotechScorer:
         if momentum.get('is_above_50d_ma') and momentum.get('is_above_200d_ma'):
             base_score += 10
             factors.append("Price above both 50-day and 200-day moving averages (+10)")
-        elif not momentum.get('is_above_50d_ma') and not momentum.get('is_above_200d_ma'):
+        elif momentum.get('is_above_50d_ma') is False and momentum.get('is_above_200d_ma') is False:
             base_score -= 10
             factors.append("Price below both 50-day and 200-day moving averages (-10)")
         
@@ -603,6 +648,13 @@ class BiotechScorer:
         
         return score_info
     
+    # Descriptive tiers for audiences where buy/sell calls on named stocks are
+    # regulated (UK/EU) or simply not wanted.
+    NEUTRAL_RATINGS = {
+        'Strong Buy': 'Very Strong', 'Buy': 'Strong', 'Moderate Buy': 'Above Average', 'Hold': 'Average',
+        'Moderate Sell': 'Below Average', 'Sell': 'Weak', 'Strong Sell': 'Very Weak',
+    }
+
     def _determine_rating(self, score):
         """
         Determine rating category based on score.
@@ -644,7 +696,7 @@ class BiotechScorer:
         for category, score_info in scores.get('category_scores', {}).items():
             if score_info.get('score', 0) >= 70:
                 # Extract top factors for this category
-                top_factors = [f for f in score_info.get('factors', []) if '+' in f][:2]
+                top_factors = [f for f in score_info.get('factors', []) if '(+' in f][:2]
                 
                 if top_factors:
                     strengths.extend(top_factors)
@@ -677,9 +729,9 @@ class BiotechScorer:
         
         # Look for low category scores
         for category, score_info in scores.get('category_scores', {}).items():
-            if score_info.get('score', 0) <= 40:
+            if score_info.get('has_data', True) and score_info.get('score', 0) <= 40:
                 # Extract bottom factors for this category
-                bottom_factors = [f for f in score_info.get('factors', []) if '-' in f][:2]
+                bottom_factors = [f for f in score_info.get('factors', []) if '(-' in f][:2]
                 
                 if bottom_factors:
                     weaknesses.extend(bottom_factors)
@@ -939,7 +991,7 @@ class BiotechScorer:
     
     def _get_top_category(self, scores):
         """Get the highest scoring category."""
-        categories = scores.get('category_scores', {})
+        categories = {k: v for k, v in scores.get('category_scores', {}).items() if v.get('has_data', True)}
         if not categories:
             return "pipeline"
             
@@ -948,7 +1000,7 @@ class BiotechScorer:
     
     def _get_second_category(self, scores):
         """Get the second highest scoring category."""
-        categories = scores.get('category_scores', {})
+        categories = {k: v for k, v in scores.get('category_scores', {}).items() if v.get('has_data', True)}
         if len(categories) < 2:
             return "financial stability"
             
@@ -957,7 +1009,7 @@ class BiotechScorer:
     
     def _get_bottom_category(self, scores):
         """Get the lowest scoring category."""
-        categories = scores.get('category_scores', {})
+        categories = {k: v for k, v in scores.get('category_scores', {}).items() if v.get('has_data', True)}
         if not categories:
             return "financial stability"
             
@@ -966,7 +1018,7 @@ class BiotechScorer:
     
     def _get_second_bottom_category(self, scores):
         """Get the second lowest scoring category."""
-        categories = scores.get('category_scores', {})
+        categories = {k: v for k, v in scores.get('category_scores', {}).items() if v.get('has_data', True)}
         if len(categories) < 2:
             return "pipeline diversity"
             
