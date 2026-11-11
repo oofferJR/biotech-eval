@@ -113,8 +113,88 @@ Scores each company as of every quarter between the dates using only what was kn
 then compares the score with the next `--horizon` days: return vs SPY, approvals, CRLs and holds.
 Writes `output/backtests/backtest_<ts>.csv` (one row per company and date) and a `.md` calibration
 report (rank correlation, top-half vs bottom-half spread, outcomes by score bucket).
-Caveats: the company list is chosen today (survivorship bias) and ClinicalTrials.gov only serves
-current records, so pipeline history is approximate. Use it as a sanity check.
+
+### Survivorship-free universe
+
+A list of companies that still trade today leaves out every biotech that went bust, so any score
+looks better than it is. `analysis.universe` rebuilds the list as it was on a past date from SEC EDGAR:
+
+```bash
+python -m analysis.universe --start 2022-01-01 --end 2022-03-31 --min-float 25     --out test_sets/biotech_universe_2022_full.csv
+python -m analysis.backtest --batch test_sets/biotech_universe_2022_full.csv     --start 2022-04-01 --end 2025-10-01 --horizon 180 --fate-horizon 365 --workers 4
+```
+
+- Universe: every company that filed a 10-K in the window under SIC 2834/2836, listed on
+  Nasdaq/NYSE, with public float at least `--min-float` $M, all read from the 10-K cover page,
+  so delisted companies keep the ticker they had then.
+- Fate after the window, from later filings: `acquired` (merger proxy / tender offer, then
+  deregistered), `bankrupt` (8-K item 1.03), `delisted` (deregistered with neither), `reverse_merger`
+  (merged and renamed), or `active`. Companies that still have a listed ticker count as active, so
+  a Form 25 for a note or warrant class does not count as a delisting.
+- The backtest then reports how often each score bucket failed or was acquired within
+  `--fate-horizon` days, plus AUCs (0.5 = coin flip). It uses `score_ex_market` (no market category)
+  for this, because delisted companies usually have no price history here. Set `TIINGO_API_KEY`
+  (Tiingo's free tier includes delisted tickers) to get their returns too.
+
+Prices are split-adjusted: small biotechs reverse-split often, and raw closes would show fake
++900% / -90% returns. ClinicalTrials.gov only serves current records, so pipeline history is
+approximate. Use the results as a sanity check, not proof.
+
+## Catalyst dossiers (reading the study)
+
+The edge in biotech is usually not in the score: it is in reading one trial carefully before it reads out.
+`dossier` collects everything public about one upcoming readout and runs a red-flag checklist on it.
+
+```bash
+python -m dossier scan --from 2026-11 --to 2027-06          # upcoming randomized Phase 2/3 readouts in the universe
+python -m dossier build --nct NCT05065216 --ticker DMAC     # writes dossiers/DMAC_NCT05065216/DOSSIER.md
+python -m dossier build --nct NCT05065216 --ticker DMAC --llm --expected-readout 2027-05-31
+python -m dossier log --nct NCT05065216 --ticker DMAC --probability 0.15 --note "manual review"
+```
+
+What a dossier contains:
+- the registry record and the sponsor's earlier trials of the same drug;
+- excerpts from the latest 10-Q/10-K (boilerplate removed);
+- cash, burn and runway, and the price and market cap;
+- PubMed abstracts, with retractions flagged;
+- base rates from similar past readouts;
+- statistical power at the sample sizes stated in the filings.
+
+It then runs two kinds of checks:
+
+- **Mechanical flags (backtested).** These are placebo-prone indication, fewer than 100 participants, and a company with
+  no earlier randomized win. A logistic model fitted on past industry readouts turns them into a base-rate probability.
+- **Deep-dive flags (heuristics).** These are an earlier trial with no efficacy primary, reliance on post-hoc subgroups,
+  a dose change, a primary endpoint never tested before, a clinical-hold history, slow enrollment, stale registry
+  dates, a cash runway shorter than the readout, and retracted support.
+
+`--llm` adds a Claude review (claude-opus-5-5, structured output, cited by source id). It needs Anthropic
+credentials and `pip install anthropic`. Every build appends its probabilities to `dossiers/predictions.csv` with a
+timestamp, so forecasts can later be scored against outcomes. That record is the only real proof of an edge.
+A hand-written example is in [dossiers/DMAC_ReMEDy2/DOSSIER.md](dossiers/DMAC_ReMEDy2/DOSSIER.md).
+
+### Does the checklist work? `analysis.readout_backtest`
+
+```bash
+python -m analysis.readout_backtest --all-industry --end 2024-12-31   # every industry trial with posted results
+python -m analysis.readout_backtest --universe test_sets/biotech_universe_2022_full.csv   # with price reactions
+```
+
+The outcome label is the posted primary-endpoint p-value (or a stop for futility). The red flags were fixed before
+looking at outcomes. On 3,839 industry readouts (2016-2024):
+- placebo-prone indications met their endpoint 52% vs 59% (p = 0.002);
+- trials under 100 participants 42% vs 61% (p < 0.001);
+- sponsors with no earlier win 51% vs 61% (p < 0.001);
+- a subjective endpoint did not predict failure, and two or more primary outcomes went the opposite way.
+
+On the 2022 survivorship-free universe, readouts with 2+ flags returned a median −13.5% vs XBI around the primary
+completion date, against +5.2% for the rest (company-clustered 90% CI of the gap: −26% to −10%; still −7.3% vs
++8.5% after removing each company's drift). Reports are in `docs/readout_backtest_*.md`.
+
+Limits:
+- Sponsors post failures less often, so success rates are overstated.
+- The registry's change history (endpoint switching) is not available to scripts; AACT snapshots would add it.
+- Prices exist only for companies that still trade.
 
 ## Commercial use
 

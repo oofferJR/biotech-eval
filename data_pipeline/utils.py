@@ -6,6 +6,7 @@ import os
 import time
 import logging
 import functools
+import threading
 from datetime import datetime
 import pandas as pd
 import numpy as np
@@ -36,20 +37,19 @@ def rate_limit(max_per_minute):
     min_interval = 60.0 / max_per_minute
     
     def decorator(func):
-        last_time_called = [0.0]  # Use list for nonlocal access
-        
+        next_slot = [0.0]
+        lock = threading.Lock()      # safe when fetchers run in a thread pool
+
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            elapsed = time.time() - last_time_called[0]
-            wait_time = min_interval - elapsed
-            
+            with lock:
+                now = time.time()
+                wait_time = next_slot[0] - now
+                next_slot[0] = max(now, next_slot[0]) + min_interval
             if wait_time > 0:
                 logger.debug(f"Rate limiting: waiting {wait_time:.2f} seconds")
                 time.sleep(wait_time)
-                
-            result = func(*args, **kwargs)
-            last_time_called[0] = time.time()
-            return result
+            return func(*args, **kwargs)
             
         return wrapper
         

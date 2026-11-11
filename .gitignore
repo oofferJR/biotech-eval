@@ -19,3 +19,7 @@ build/
 .env
 config.local.yaml
 *.fetched
+
+# Raw source downloads for dossiers (re-fetchable)
+dossiers/*/sources/
+dossiers/*/dossier.json

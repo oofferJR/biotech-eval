@@ -17,7 +17,7 @@ def _pyproject():
 
 def test_console_scripts_resolve_to_callables():
     scripts = _pyproject()['project']['scripts']
-    assert set(scripts) == {'biotech-eval', 'biotech-eval-api', 'biotech-eval-backtest'}
+    assert set(scripts) == {'biotech-eval', 'biotech-eval-api', 'biotech-eval-backtest', 'biotech-dossier'}
     for target in scripts.values():
         module, func = target.split(':')
         assert callable(getattr(importlib.import_module(module), func))

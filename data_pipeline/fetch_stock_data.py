@@ -27,6 +27,23 @@ def _price_history_records(price_df):
     return records
 
 
+def _tiingo_record(r):
+    """
+    One Tiingo EOD row as split/dividend-adjusted OHLCV. Raw prices jump at
+    every split; small biotechs reverse-split often, which would turn into
+    fake +900% / -90% returns.
+    """
+    def pick(key):
+        v = r.get('adj' + key[0].upper() + key[1:])
+        return v if v is not None else r.get(key)
+    rec = {'date': r['date'][:10]}
+    for key in ('open', 'high', 'low', 'close', 'volume'):
+        v = pick(key)
+        if v is not None:
+            rec[key] = v
+    return rec
+
+
 def _records_to_price_df(records):
     """Inverse of _price_history_records."""
     if not records:
@@ -473,8 +490,7 @@ class StockDataFetcher:
         if not isinstance(rows, list) or not rows:
             return pd.DataFrame(), {}
 
-        records = [{'date': r['date'][:10], 'open': r.get('open'), 'high': r.get('high'), 'low': r.get('low'),
-                    'close': r.get('close'), 'volume': r.get('volume')} for r in rows if r.get('date')]
+        records = [_tiingo_record(r) for r in rows if r.get('date')]
         records = [{k: v for k, v in r.items() if v is not None} for r in records]
         price_df = _records_to_price_df(records)
         overview = {}
@@ -541,7 +557,7 @@ class StockDataFetcher:
 
         try:
             t = yf.Ticker(ticker)
-            hist = t.history(period='1y', auto_adjust=False)
+            hist = t.history(period='1y', auto_adjust=True)      # split-adjusted: reverse splits are common
         except Exception as e:
             logger.error(f"yfinance price fetch failed for {ticker}: {e}")
             return pd.DataFrame(), {}
@@ -599,7 +615,7 @@ class StockDataFetcher:
         source = 'tiingo' if use_tiingo and self.tiingo_key else 'yfinance'
         if source == 'yfinance' and not self._allowed('yfinance'):
             return pd.DataFrame(), 'none'
-        cache_file = os.path.join(self.cache_dir, f"{ticker}_{start}_{end}_{source}_hist.json")
+        cache_file = os.path.join(self.cache_dir, f"{ticker}_{start}_{end}_{source}_adj_hist.json")
         if cache_age_days(cache_file) < max_age_days:
             with open(cache_file, 'r') as f:
                 return _records_to_price_df(json.load(f)), source
@@ -611,13 +627,10 @@ class StockDataFetcher:
                 response = requests.get(self.TIINGO_URL.format(ticker=ticker.lower()), params=params, timeout=60,
                                         headers={'Content-Type': 'application/json'})
                 response.raise_for_status()
-                records = [{k: v for k, v in {'date': r['date'][:10], 'open': r.get('open'), 'high': r.get('high'),
-                                              'low': r.get('low'), 'close': r.get('close'),
-                                              'volume': r.get('volume')}.items() if v is not None}
-                           for r in response.json() or [] if r.get('date')]
+                records = [_tiingo_record(r) for r in response.json() or [] if r.get('date')]
             else:
                 import yfinance as yf
-                hist = yf.Ticker(ticker).history(start=start, end=end, auto_adjust=False)
+                hist = yf.Ticker(ticker).history(start=start, end=end, auto_adjust=True)
                 if hist is not None and not hist.empty:
                     hist = hist.rename(columns=str.lower)[['open', 'high', 'low', 'close', 'volume']]
                     hist.index = pd.to_datetime(hist.index).tz_localize(None).normalize()

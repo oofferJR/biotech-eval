@@ -21,6 +21,7 @@ dependencies = [
     "seaborn>=0.12",
     "fpdf2>=2.7",
     "XlsxWriter>=3.1",
+    "scikit-learn>=1.3",
 ]
 
 [project.optional-dependencies]
@@ -28,15 +29,17 @@ dependencies = [
 personal = ["yfinance>=0.2.40"]
 api = ["fastapi>=0.104", "uvicorn>=0.24"]
 dashboard = ["dash>=2.14", "plotly>=5.18", "Flask>=2.3"]
+llm = ["anthropic>=0.112"]
 dev = ["pytest>=7.4", "httpx>=0.25"]
 
 [project.scripts]
 biotech-eval = "main:main"
 biotech-eval-api = "api.__main__:main"
 biotech-eval-backtest = "analysis.backtest:cli"
+biotech-dossier = "dossier.__main__:main"
 
 [tool.setuptools]
 py-modules = ["main"]
 
 [tool.setuptools.packages.find]
-include = ["data_pipeline*", "processing*", "analysis*", "output*", "storage*", "api*"]
+include = ["data_pipeline*", "processing*", "analysis*", "output*", "storage*", "api*", "dossier*"]

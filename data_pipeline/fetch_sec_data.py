@@ -514,7 +514,7 @@ class SECDataFetcher:
             'categories': categories
         }
     
-    def fetch_financial_data(self, ticker, metrics=None, num_periods=4, forms=None, simplify=False):
+    def fetch_financial_data(self, ticker, metrics=None, num_periods=4, forms=None, simplify=False, cik=None):
         """
         Fetch financial data for a company from SEC APIs.
         
@@ -524,6 +524,8 @@ class SECDataFetcher:
             num_periods: Number of periods to include (default: 4)
             forms: List of forms to include (default: ['10-K', '10-Q'])
             simplify: Whether to simplify output by extracting just the values
+            cik: Known CIK (skips the ticker lookup; needed for delisted
+                 companies whose ticker is gone or reused)
             
         Returns:
             Dictionary of financial metrics
@@ -531,7 +533,7 @@ class SECDataFetcher:
         logger.info(f"Fetching SEC data for {ticker}")
         
         # Get CIK for the company
-        padded_cik = self._get_cik_from_ticker(ticker)
+        padded_cik = str(int(cik)).zfill(10) if cik else self._get_cik_from_ticker(ticker)
         if not padded_cik:
             logger.error(f"Could not find CIK for {ticker}")
             return {}

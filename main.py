@@ -166,7 +166,7 @@ def _safe_fetch(label, fn, *args):
         return {}
 
 
-def fetch_company_raw(company, fetchers, sec_periods=4):
+def fetch_company_raw(company, fetchers, sec_periods=4, fetch_stock=True):
     """
     Fetch every source for one company (no processing).
 
@@ -181,8 +181,9 @@ def fetch_company_raw(company, fetchers, sec_periods=4):
 
     sec, trials, fda, stock = (fetchers.get(k) for k in ('sec', 'trials', 'fda', 'stock'))
 
-    financial_data = (_safe_fetch('SEC', lambda t: sec.fetch_financial_data(t, num_periods=sec_periods), ticker)
-                      if sec and ticker else {})
+    cik = str(company.get('cik') or '').strip() or None
+    financial_data = (_safe_fetch('SEC', lambda t: sec.fetch_financial_data(t, num_periods=sec_periods, cik=cik), ticker)
+                      if sec and (ticker or cik) else {})
 
     # Trials and FDA are searched by name. If only a ticker was given, use the
     # registrant name from SEC ("BIOGEN INC." -> "Biogen").
@@ -194,7 +195,8 @@ def fetch_company_raw(company, fetchers, sec_periods=4):
     pipeline_data = _safe_fetch('ClinicalTrials.gov', trials.fetch_trials, company_name) if trials and company_name else {}
     regulatory_data = (_safe_fetch('FDA', fda.fetch_regulatory_info, company_name, financial_data.get('cik'))
                        if fda and company_name else {})
-    stock_data = _safe_fetch('Stock', stock.fetch_stock_data, ticker) if stock and ticker else {}
+    stock_data = (_safe_fetch('Stock', stock.fetch_stock_data, ticker)
+                  if stock and ticker and fetch_stock else {})
     return {'ticker': ticker, 'name': company_name, 'financial': financial_data, 'pipeline': pipeline_data,
             'regulatory': regulatory_data, 'stock': stock_data}
 
@@ -414,8 +416,9 @@ def write_batch_summary(rows, failures, out_dir):
 def load_batch(path):
     """Read a CSV of companies (columns: ticker, name)."""
     import pandas as pd
-    df = pd.read_csv(path).fillna('')
-    return [{'ticker': str(row.get('ticker', '')), 'name': str(row.get('name', ''))} for _, row in df.iterrows()]
+    df = pd.read_csv(path, dtype=str).fillna('')
+    return [{'ticker': str(row.get('ticker', '')), 'name': str(row.get('name', '')), 'cik': str(row.get('cik', ''))}
+            for _, row in df.iterrows()]
 
 
 def main(argv=None):

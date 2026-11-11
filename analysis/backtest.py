@@ -18,9 +18,17 @@ How each source is reconstructed as of T:
   filing disclosed them by T.
 - Prices: history up to T for the market score; T -> T+horizon for the outcome.
 
-Limits: the company list is chosen today (survivorship bias), samples are
-small, and the trial reconstruction is approximate. Treat results as a
-sanity check, not evidence of predictive power.
+Survivorship: a hand-picked list of companies that still trade is biased
+toward winners. analysis.universe rebuilds the full list of biotech 10-K
+filers as of a past date, with what later happened to each (acquired,
+bankrupt, delisted, reverse merger). Give that CSV to --batch and the
+report adds how often companies in each score bucket failed or were bought
+within --fate-horizon days. That comparison uses a score without the market
+category (score_ex_market), because delisted companies often have no price
+history to compute it from.
+
+Other limits: the trial reconstruction is approximate (registry records are
+current versions). Treat results as a sanity check, not proof.
 """
 
 import copy
@@ -184,23 +192,43 @@ def catalysts_between(regulatory, start, end):
 # Runner and report
 # ----------------------------------------------------------------------
 
-def run_backtest(raws, as_of_dates, config, stock_fetcher, price_histories, horizon_days=180):
+def fate_within(meta, as_of, horizon_days):
+    """The company's fate if it happened in (as_of, as_of + horizon], else None."""
+    fate, when = (meta or {}).get('fate'), _d((meta or {}).get('fate_date') or None)
+    if not fate or fate == 'active' or when is None:
+        return None
+    return fate if as_of < when <= as_of + timedelta(days=horizon_days) else None
+
+
+def already_gone(meta, as_of):
+    fate, when = (meta or {}).get('fate'), _d((meta or {}).get('fate_date') or None)
+    return bool(fate and fate != 'active' and when is not None and when <= as_of)
+
+
+def run_backtest(raws, as_of_dates, config, stock_fetcher, price_histories, horizon_days=180,
+                 meta=None, fate_horizon_days=365):
     """
     Args:
         raws: {ticker: fetch_company_raw(...) output}
         as_of_dates: list of datetimes
         price_histories: {ticker: price DataFrame, 'SPY': DataFrame} covering the dates +- horizon
+        meta: {ticker: {'fate', 'fate_date'}} from analysis.universe (optional)
+        fate_horizon_days: window for counting acquisitions / failures
 
     Returns:
         DataFrame, one row per (ticker, as_of)
     """
     from main import assemble_evaluation
+    from analysis.universe import FAILED_FATES
 
+    meta = meta or {}
     spy = price_histories.get('SPY')
     rows = []
     for as_of in as_of_dates:
         spy_ret = forward_return(spy, as_of, horizon_days)
         for ticker, raw in raws.items():
+            if already_gone(meta.get(ticker), as_of):
+                continue
             prices = price_histories.get(ticker)
             view = {
                 'ticker': raw['ticker'], 'name': raw['name'],
@@ -209,22 +237,34 @@ def run_backtest(raws, as_of_dates, config, stock_fetcher, price_histories, hori
                 'regulatory': regulatory_as_of(raw.get('regulatory'), as_of),
                 'stock': stock_as_of(stock_fetcher, ticker, prices, spy, as_of) if prices is not None and not prices.empty else {},
             }
+            if not view['financial'] and not view['pipeline'].get('drug_candidates'):
+                continue      # nothing public yet at this date
             try:
                 company_data, scores = assemble_evaluation(view, config, as_of=as_of)
+                if view['stock']:
+                    _, scores_ex = assemble_evaluation({**view, 'stock': {}}, config, as_of=as_of)
+                else:
+                    scores_ex = scores
             except Exception as e:
                 logger.warning(f"Backtest scoring failed for {ticker} at {as_of:%Y-%m-%d}: {e}")
                 continue
+            fate = fate_within(meta.get(ticker), as_of, fate_horizon_days)
             ret = forward_return(prices, as_of, horizon_days)
             cats = catalysts_between(raw.get('regulatory'), as_of, as_of + timedelta(days=horizon_days))
             cat_scores = scores.get('category_scores', {})
             rows.append({
                 'as_of': as_of.strftime('%Y-%m-%d'), 'ticker': ticker,
-                'score': round(scores.get('overall_score', 0), 1), 'rating': scores.get('rating_signal', scores.get('rating')),
+                'score': round(scores.get('overall_score', 0), 1),
+                'score_ex_market': round(scores_ex.get('overall_score', 0), 1),
+                'rating': scores.get('rating_signal', scores.get('rating')),
                 'data_coverage': round(scores.get('data_coverage', 0), 2),
                 **{f"{c}_score": round(v.get('score', 0), 1) for c, v in cat_scores.items() if v.get('has_data', True)},
                 'fwd_return': ret, 'spy_return': spy_ret,
                 'excess_return': (ret - spy_ret) if ret is not None and spy_ret is not None else None,
                 **{f"next_{k}": v for k, v in cats.items()},
+                'fate_next': fate or '',
+                'failed_next': int(fate in FAILED_FATES),
+                'acquired_next': int(fate == 'acquired'),
             })
     return pd.DataFrame(rows)
 
@@ -277,7 +317,47 @@ def calibration_report(results, horizon_days):
             'setback_rate': float(((g['next_crls'] + g['next_holds_placed']) > 0).mean()),
         })
     out['by_bucket'] = buckets
+    if 'failed_next' in r.columns and (r['failed_next'].sum() or r['acquired_next'].sum()):
+        out['fates'] = fate_report(r)
     return out
+
+
+def _auc(scores, labels):
+    """P(score of a positive < score of a negative): 0.5 = no skill, 1 = perfect (lower score = riskier)."""
+    df = pd.DataFrame({'s': scores, 'y': labels}).dropna()
+    pos, neg = df[df['y'] == 1]['s'], df[df['y'] == 0]['s']
+    if pos.empty or neg.empty:
+        return None
+    ranks = df['s'].rank()
+    # Mann-Whitney U for "negatives score higher than positives"
+    u = ranks[df['y'] == 0].sum() - len(neg) * (len(neg) + 1) / 2
+    return float(u / (len(pos) * len(neg)))
+
+
+def fate_report(r):
+    """Failure / acquisition rates by score_ex_market bucket, plus how well the score ranks failures."""
+    col = 'score_ex_market' if 'score_ex_market' in r.columns else 'score'
+    bins = [0, 45, 55, 70, 85, 101]
+    labels = ['<45', '45-55', '55-70', '70-85', '85+']
+    r = r.copy()
+    r['fate_bucket'] = pd.cut(r[col], bins=bins, labels=labels, right=False)
+    rows = []
+    for label, g in r.groupby('fate_bucket', observed=True):
+        rows.append({'bucket': str(label), 'n': int(len(g)), 'companies': int(g['ticker'].nunique()),
+                     'failure_rate': float(g['failed_next'].mean()),
+                     'acquisition_rate': float(g['acquired_next'].mean())})
+    first = r.sort_values('as_of').groupby('ticker').head(1)       # one row per company: no repeat counting
+    return {
+        'score_column': col,
+        'observations': int(len(r)),
+        'companies': int(r['ticker'].nunique()),
+        'failures': int(r['failed_next'].sum()),
+        'acquisitions': int(r['acquired_next'].sum()),
+        'failure_auc': _auc(r[col], r['failed_next']),
+        'failure_auc_first_date': _auc(first[col], first['failed_next']),
+        'acquisition_auc': (lambda a: None if a is None else 1 - a)(_auc(r[col], r['acquired_next'])),
+        'by_bucket': rows,
+    }
 
 
 def write_report(results, report, path_csv, path_md):
@@ -310,9 +390,26 @@ def write_report(results, report, path_csv, path_md):
         lines.append(f"| {b['bucket']} | {b['n']} | {pct(b['mean_excess_return'])} | "
                      f"{pct(b['hit_rate']).lstrip('+')} | {pct(b['approval_rate']).lstrip('+')} | "
                      f"{pct(b['setback_rate']).lstrip('+')} |")
-    lines += ["", "Caveats: companies were chosen today (survivorship bias); ClinicalTrials.gov records are "
-              "current versions, not historical snapshots; small samples. This is a sanity check, not proof "
-              "of predictive power."]
+    fates = report.get('fates')
+    if fates:
+        auc = lambda v: 'n/a' if v is None else f"{v:.2f}"
+        lines += ["", f"## Company fates within the window ({fates['score_column']})", "",
+                  f"{fates['companies']} companies, {fates['observations']} observations; "
+                  f"{fates['failures']} failures (bankrupt, delisted, reverse merger) and "
+                  f"{fates['acquisitions']} acquisitions followed an observation.", "",
+                  f"- Failure AUC (low score -> failed; 0.5 = coin flip): **{auc(fates['failure_auc'])}** "
+                  f"(first date only, one row per company: {auc(fates['failure_auc_first_date'])})",
+                  f"- Acquisition AUC (high score -> acquired): **{auc(fates['acquisition_auc'])}**", "",
+                  "| Score bucket | Observations | Companies | Failed next | Acquired next |", "|---|---|---|---|---|"]
+        for b in fates['by_bucket']:
+            lines.append(f"| {b['bucket']} | {b['n']} | {b['companies']} | {pct(b['failure_rate']).lstrip('+')} | "
+                         f"{pct(b['acquisition_rate']).lstrip('+')} |")
+    survivorship = ("" if fates else "companies were chosen today, so failures are missing (survivorship bias; "
+                    "build the list with analysis.universe instead); ")
+    lines += ["", "Caveats: " + survivorship + "ClinicalTrials.gov records are current versions, not historical snapshots; "
+              "price returns only cover companies with a price history (delisted names need a Tiingo key); "
+              "observations of one company at several dates are not independent. "
+              "This is a sanity check, not proof of predictive power."]
     with open(path_md, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
 
@@ -324,6 +421,39 @@ def month_steps(start, end, step_months):
         month = d.month - 1 + step_months
         d = d.replace(year=d.year + month // 12, month=month % 12 + 1, day=1)
     return dates
+
+
+def fetch_universe(batch, fetchers, stock, hist_start, hist_end, workers=4):
+    """
+    Raw data, price histories and fates for every row of a batch CSV
+    (ticker, name[, cik, price_ticker, fate, fate_date]).
+    """
+    import main as app
+    from concurrent.futures import ThreadPoolExecutor
+
+    rows = batch.to_dict('records')
+
+    def one(row):
+        key = row['ticker'] or row.get('cik')
+        raw = app.fetch_company_raw(row, fetchers, sec_periods=24, fetch_stock=False)   # ~6 years of quarters
+        price_ticker = row.get('price_ticker', row['ticker']) if 'price_ticker' in row else row['ticker']
+        hist = stock.fetch_price_history(price_ticker, hist_start, hist_end)[0] if stock and price_ticker else None
+        return key, raw, hist, {'fate': row.get('fate'), 'fate_date': row.get('fate_date')}
+
+    raws, prices, meta = {}, {}, {}
+    results = [one(rows[0])] if rows else []        # warms shared caches (Purple Book, warning letters)
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for i, res in enumerate(pool.map(one, rows[1:]), start=2):
+            results.append(res)
+            if i % 10 == 0:
+                print(f"  fetched {i}/{len(rows)} companies", flush=True)
+    for key, raw, hist, m in results:
+        key = key if key not in raws else f"{key}_{raw.get('financial', {}).get('cik', '')}"
+        raw['ticker'] = key
+        raws[key], meta[key] = raw, m
+        if hist is not None and not hist.empty:
+            prices[key] = hist
+    return raws, prices, meta
 
 
 def cli(argv=None):
@@ -338,6 +468,9 @@ def cli(argv=None):
     parser.add_argument('--end', required=True, help='Last as-of date (YYYY-MM-DD)')
     parser.add_argument('--step-months', type=int, default=3)
     parser.add_argument('--horizon', type=int, default=180, help='Forward window in days')
+    parser.add_argument('--fate-horizon', type=int, default=365, help='Window for acquisitions/failures, days')
+    parser.add_argument('--workers', type=int, default=4, help='Companies fetched in parallel')
+    parser.add_argument('--limit', type=int, default=None, help='Only the first N companies (smoke runs)')
     parser.add_argument('--out', default=os.path.join(app.PROJECT_ROOT, 'output', 'backtests'))
     args = parser.parse_args(argv)
 
@@ -348,17 +481,16 @@ def cli(argv=None):
     start, end = datetime.strptime(args.start, '%Y-%m-%d'), datetime.strptime(args.end, '%Y-%m-%d')
     dates = month_steps(start, end, args.step_months)
 
-    companies = app.load_batch(args.batch)
-    raws, prices = {}, {}
+    batch = pd.read_csv(args.batch, dtype=str).fillna('')
+    if args.limit:
+        batch = batch.head(args.limit)
     hist_start = (start - timedelta(days=420)).strftime('%Y-%m-%d')
-    hist_end = min(datetime.now(), end + timedelta(days=args.horizon + 10)).strftime('%Y-%m-%d')
-    for company in companies:
-        raw = app.fetch_company_raw(company, fetchers, sec_periods=24)   # ~6 years of quarters
-        raws[raw['ticker']] = raw
-        prices[raw['ticker']], _ = stock.fetch_price_history(raw['ticker'], hist_start, hist_end)
+    hist_end = min(datetime.now(), end + timedelta(days=max(args.horizon, args.fate_horizon) + 10)).strftime('%Y-%m-%d')
+    raws, prices, meta = fetch_universe(batch, fetchers, stock, hist_start, hist_end, args.workers)
     prices['SPY'], _ = stock.fetch_price_history('SPY', hist_start, hist_end)
 
-    results = run_backtest(raws, dates, config, stock, prices, horizon_days=args.horizon)
+    results = run_backtest(raws, dates, config, stock, prices, horizon_days=args.horizon,
+                           meta=meta, fate_horizon_days=args.fate_horizon)
     report = calibration_report(results, args.horizon)
     os.makedirs(args.out, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')

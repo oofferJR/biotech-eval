@@ -1,0 +1,193 @@
+ticker,name,cik,sic,exchange,public_float_musd,universe_date,fate,fate_date,price_ticker,current_name
+AADI,Aadi Bioscience,1422142,2834,NASDAQ,60.4,2022-03-31,reverse_merger,2025-03-18,WHWK,"Whitehawk Therapeutics, Inc."
+ABBV,,1551152,2834,NYSE,197245.9,2022-03-31,active,,ABBV,AbbVie Inc.
+ABCL,AbCellera Biologics,1703057,2834,NASDAQ,3795.0,2022-03-31,active,,ABCL,AbCellera Biologics Inc.
+ABEO,Abeona Therapeutics,318306,2834,NASDAQ,137.2,2022-03-31,active,,ABEO,ABEONA THERAPEUTICS INC.
+ABT,Abbott Laboratories,1800,2834,NYSE,200631.2,2022-03-31,active,,ABT,ABBOTT LABORATORIES
+ABUS,Arbutus Biopharma,1447028,2834,NASDAQ,238.5,2022-03-31,active,,ABUS,Arbutus Biopharma Corp
+ACER,Acer Therapeutics,1069308,2834,NASDAQ,34.6,2022-03-31,acquired,2023-11-20,,Acer Therapeutics Inc.
+ACRX,Acelrx Pharmaceuticals,1427925,2834,NASDAQ,161.2,2022-03-31,reverse_merger,2023-12-14,TLPH,"TALPHERA, INC."
+ADIL,Adial Pharmaceuticals,1513525,2834,NASDAQ,40.5,2022-03-31,reverse_merger,2026-10-30,AZR,"Azora Therapeutics, Inc. (DE)"
+ADTX,Aditxt,1726711,2834,NASDAQ,32.7,2022-03-31,active,,ADTX,"Aditxt, Inc."
+AGIO,Agios Pharmaceuticals,1439222,2834,NASDAQ,3267.6,2022-03-31,active,,AGIO,"AGIOS PHARMACEUTICALS, INC."
+AKBA,Akebia Therapeutics,1517022,2834,NASDAQ,632.3,2022-03-31,active,,AKBA,"Akebia Therapeutics, Inc."
+AKRO,Akero Therapeutics,1744659,2834,NASDAQ,768.2,2022-03-31,acquired,2025-12-09,,"Akero Therapeutics, Inc."
+AKUS,Akouos,1722271,2834,NASDAQ,298.5,2022-03-31,acquired,2022-12-01,,"Akouos, Inc."
+ALDX,Aldeyra Therapeutics,1341235,2834,NASDAQ,648.7,2022-03-31,active,,ALDX,"Aldeyra Therapeutics, Inc."
+ALIM,Alimera Sciences,1267602,2834,NASDAQ,59.5,2022-03-31,acquired,2024-09-16,,ALIMERA SCIENCES INC
+ALKS,Alkermes,1520262,2834,NASDAQ,3918.1,2022-03-31,active,,ALKS,Alkermes plc.
+ALNY,Alnylam Pharmaceuticals,1178670,2834,NASDAQ,19996.9,2022-03-31,active,,ALNY,"ALNYLAM PHARMACEUTICALS, INC."
+ALRN,Aileron Therapeutics,1420565,2834,NASDAQ,91.6,2022-03-31,reverse_merger,2024-03-29,RNTX,"Rein Therapeutics, Inc."
+AMPH,Amphastar Pharmaceuticals,1297184,2834,NASDAQ,481.8,2022-03-31,active,,AMPH,"Amphastar Pharmaceuticals, Inc."
+AMRX,Amneal Pharmaceuticals,1723128,2834,NYSE,750.8,2022-03-31,active,,AMRX,"Amneal Pharmaceuticals, Inc."
+AMTI,Applied Molecular Transport,1801777,2834,NASDAQ,947.5,2022-03-31,acquired,2023-12-28,,Applied Molecular Transport Inc.
+ANAB,Anaptysbio,1370053,2834,NASDAQ,489.3,2022-03-31,active,,ANAB,"ANAPTYSBIO, INC"
+ANIX,Anixa Biosciences,715446,2834,NASDAQ,139.8,2022-03-31,active,,ANIX,Anixa Biosciences Inc
+ANVS,Annovis Bio,1477845,2834,NYSE,481.8,2022-03-31,active,,ANVS,"Annovis Bio, Inc."
+APLS,Apellis Pharmaceuticals,1492422,2834,NASDAQ,4074.2,2022-03-31,acquired,2026-05-14,,"Apellis Pharmaceuticals, Inc."
+APLT,Applied Therapeutics,1697532,2834,NASDAQ,393.2,2022-03-31,acquired,2026-02-03,,"Applied Therapeutics, Inc."
+ARAV,Aravive,1513818,2834,NASDAQ,89.1,2022-03-31,acquired,2024-01-29,,"Aravive, Inc."
+ARDX,Ardelyx,1437402,2834,NASDAQ,768.8,2022-03-31,active,,ARDX,"ARDELYX, INC."
+ARQT,Arcutis Biotherapeutics,1787306,2834,NASDAQ,1082.5,2022-03-31,active,,ARQT,"Arcutis Biotherapeutics, Inc."
+ATNF,180 Life Sciences,1690080,2834,NASDAQ,271.9,2022-03-31,reverse_merger,2025-08-14,FRMM,FORUM MARKETS Inc
+ATNM,Actinium Pharmaceuticals,1388320,2834,NYSE,138.6,2022-03-31,active,,ATNM,"Actinium Pharmaceuticals, Inc."
+ATOS,Atossa Therapeutics,1488039,2834,NASDAQ,795.6,2022-03-31,active,,ATOS,"ATOSSA THERAPEUTICS, INC."
+ATXS,Astria Therapeutics,1454789,2834,NASDAQ,129.9,2022-03-31,acquired,2026-01-23,,"Astria Therapeutics, Inc."
+AVDL,Avadel Pharmaceuticals,1012477,2834,NASDAQ,390.2,2022-03-31,acquired,2026-02-12,,AVADEL PHARMACEUTICALS PLC
+AVIR,Atea Pharmaceuticals,1593899,2834,NASDAQ,1615.1,2022-03-31,active,,AVIR,"Atea Pharmaceuticals, Inc."
+AVTE,Aerovate Therapeutics,1798749,2834,NASDAQ,185.1,2022-03-31,reverse_merger,2025-04-30,JBIO,"Jade Biosciences, Inc."
+BCYC,Bicycle Therapeutics,1761612,2834,NASDAQ,717.6,2022-03-31,active,,BCYC,BICYCLE THERAPEUTICS PLC
+BDSI,BioDelivery Sciences International,1103021,2834,NASDAQ,329.5,2022-03-31,acquired,2022-04-01,,BIODELIVERY SCIENCES INTERNATIONAL INC
+BHC,Bausch Health Companies,885590,2834,NYSE,8713.7,2022-03-31,active,,BHC,Bausch Health Companies Inc.
+BIOT,Biotech Acquisition Company,1825413,2834,NASDAQ,222.4,2022-03-31,delisted,2023-02-02,,Biotech Acquisition Co
+BLCM,Bellicum Pharmaceuticals,1358403,2834,NASDAQ,26.8,2022-03-31,acquired,2024-03-01,,"BELLICUM PHARMACEUTICALS, INC"
+BMEA,Biomea Fusion,1840439,2834,NASDAQ,235.6,2022-03-31,active,,BMEA,"Biomea Fusion, Inc."
+BMY,Bristol-myers Squibb Company,14272,2834,NYSE,148383.2,2022-03-31,active,,BMY,BRISTOL MYERS SQUIBB CO
+BPMC,Blueprint Medicines,1597264,2834,NASDAQ,5150.5,2022-03-31,acquired,2025-07-18,,Blueprint Medicines Corp
+BPTH,Bio-path,1133818,2834,NASDAQ,46.2,2022-03-31,active,,BPTH,"BIO-PATH HOLDINGS, INC."
+BTAI,BioXcel Therapeutics,1720893,2834,NASDAQ,550.9,2022-03-31,bankrupt,2026-08-28,BTAIQ,"BioXcel Therapeutics, Inc."
+CAPR,Capricor Therapeutics,1133869,2834,NASDAQ,115.3,2022-03-31,active,,CAPR,"CAPRICOR THERAPEUTICS, INC."
+CARA,Cara Therapeutics,1346830,2834,NASDAQ,695.8,2022-03-31,reverse_merger,2025-04-11,TVRD,"Tvardi Therapeutics, Inc."
+CBAY,Cymabay Therapeutics,1042074,2834,NASDAQ,298.4,2022-03-31,acquired,2024-03-22,,"CymaBay Therapeutics, Inc."
+CBIO,Catalyst Biosciences,1124105,2834,NASDAQ,135.0,2022-03-31,reverse_merger,2023-10-27,GYRE,"GYRE THERAPEUTICS, INC."
+CKPT,Checkpoint Therapeutics,1651407,2834,NASDAQ,184.7,2022-03-31,acquired,2025-05-30,,"Checkpoint Therapeutics, Inc."
+CLRB,Cellectar Biosciences,1279704,2834,NASDAQ,65.5,2022-03-31,active,,CLRB,"Cellectar Biosciences, Inc."
+CLSD,Clearside Biomedical,1539029,2834,NASDAQ,227.7,2022-03-31,bankrupt,2025-11-25,,"Clearside Biomedical, Inc."
+CLVS,Clovis Oncology,1466301,2834,NASDAQ,671.3,2022-03-31,bankrupt,2022-12-13,,"Clovis Oncology, Inc."
+CMRX,Chimerix,1117480,2834,NASDAQ,578.6,2022-03-31,acquired,2025-04-21,,CHIMERIX INC
+CNTA,Centessa Pharmaceuticals,1847903,2834,NASDAQ,1073.3,2022-03-31,acquired,2026-06-24,,Centessa Pharmaceuticals plc
+COCP,Cocrystal Pharma,1412486,2834,NASDAQ,116.4,2022-03-31,active,,COCP,"Cocrystal Pharma, Inc."
+CORT,Corcept Therapeutics,1088856,2834,NASDAQ,2122.1,2022-03-31,active,,CORT,CORCEPT THERAPEUTICS INC
+CPRX,Catalyst Pharmaceuticals,1369568,2834,NASDAQ,551.6,2022-03-31,acquired,2026-07-15,,"CATALYST PHARMACEUTICALS, INC."
+CRBP,Corbus Pharmaceuticals,1595097,2834,NASDAQ,201.9,2022-03-31,active,,CRBP,"Corbus Pharmaceuticals Holdings, Inc."
+CRMD,CorMedix,1410098,2834,NASDAQ,208.4,2022-03-31,active,,CRMD,CorMedix Inc.
+CWBR,CohBar,1522602,2834,NASDAQ,69.3,2022-03-31,acquired,2023-12-27,,"CohBar, Inc."
+CYCC,Cyclacel Pharmaceuticals,1130166,2834,NASDAQ,54.7,2022-03-31,reverse_merger,2025-09-12,BGMS,"Bio Green Med Solution, Inc."
+CYT,Cyteir Therapeutics,1662244,2834,NASDAQ,482.5,2022-03-31,acquired,2024-03-18,,"Cyteir Therapeutics, Inc."
+DCPH,Deciphera Pharmaceuticals,1654151,2834,NASDAQ,1504.1,2022-03-31,acquired,2024-06-11,,"Deciphera Pharmaceuticals, Inc."
+DERM,Journey Medical,1867066,2834,NASDAQ,31.9,2022-03-31,active,,DERM,Journey Medical Corp
+DFFN,Diffusion Pharmaceuticals,1053691,2834,NASDAQ,74.3,2022-03-31,reverse_merger,2023-08-14,CRVO,CervoMed Inc.
+DMAC,DiaMedica Therapeutics,1401040,2834,NASDAQ,78.1,2022-03-31,active,,DMAC,DiaMedica Therapeutics Inc.
+DRRX,Durect,1082038,2834,NASDAQ,322.9,2022-03-31,acquired,2025-09-11,,DURECT CORP
+DSGN,Design Therapeutics,1807120,2834,NASDAQ,481.0,2022-03-31,active,,DSGN,"Design Therapeutics, Inc."
+EGRX,Eagle Pharmaceuticals,827871,2834,NASDAQ,437.1,2022-03-31,delisted,2024-11-26,,"EAGLE PHARMACEUTICALS, INC."
+ELDN,Eledon Pharmaceuticals,1404281,2834,NASDAQ,113.2,2022-03-31,active,,ELDN,"Eledon Pharmaceuticals, Inc."
+ENDP,Endo International,1593034,2834,NASDAQ,1085.3,2022-03-31,bankrupt,2022-08-17,,Endo International plc
+EVFM,Evofem Biosciences,1618835,2834,NASDAQ,172.9,2022-03-31,active,,EVFM,"Evofem Biosciences, Inc."
+EYEN,Eyenovia,1682639,2834,NASDAQ,112.8,2022-03-31,active,,HYPD,"HYPERION DEFI, INC."
+FBIO,Fortress Biotech,1429260,2834,NASDAQ,254.2,2022-03-31,active,,FBIO,"Fortress Biotech, Inc."
+FOLD,Amicus Therapeutics,1178879,2834,NASDAQ,2540.6,2022-03-31,acquired,2026-04-27,,"AMICUS THERAPEUTICS, INC."
+FULC,Fulcrum Therapeutics,1680581,2834,NASDAQ,248.9,2022-03-31,active,,FULC,"Fulcrum Therapeutics, Inc."
+GERN,Geron,886744,2834,NASDAQ,376.7,2022-03-31,active,,GERN,GERON CORP
+GLSI,Greenwich Lifesciences,1799788,2834,NASDAQ,171.5,2022-03-31,active,,GLSI,"Greenwich LifeSciences, Inc."
+GMTX,Gemini Therapeutics,1816736,2834,NASDAQ,173.3,2022-03-31,reverse_merger,2022-12-28,IRON,"Disc Medicine, Inc."
+GNPX,Genprex,1595248,2834,NASDAQ,151.0,2022-03-31,active,,GNPX,"Genprex, Inc."
+GOVX,GeoVax Labs,832489,2834,NASDAQ,30.4,2022-03-31,active,,GOVX,"GeoVax Labs, Inc."
+GRAY,Graybug Vision,1534133,2834,NASDAQ,57.7,2022-03-31,reverse_merger,2023-03-15,CALC,"CalciMedica, Inc."
+HOTH,Hoth Therapeutics,1711786,2834,NASDAQ,36.7,2022-03-31,active,,RKTO,Rocket One Inc.
+HOWL,Werewolf Therapeutics,1785530,2834,NASDAQ,201.9,2022-03-31,active,,HOWL,"Werewolf Therapeutics, Inc."
+HTBX,Heat Biologics,1476963,2834,NASDAQ,169.0,2022-03-31,reverse_merger,2022-04-25,,"Scorpius Holdings, Inc."
+IGMS,Igm Biosciences,1496323,2834,NASDAQ,664.4,2022-03-31,acquired,2025-08-14,,"IGM Biosciences, Inc."
+IMGN,ImmunoGen,855654,2834,NASDAQ,1314.2,2022-03-31,acquired,2024-02-12,,"ImmunoGen, Inc."
+IMRA,Imara,1672619,2834,NASDAQ,87.9,2022-03-31,reverse_merger,2023-02-23,ELVN,"Enliven Therapeutics, Inc."
+IMRX,Immuneering,1790340,2834,NASDAQ,136.9,2022-03-31,active,,IMRX,Immuneering Corp
+INDP,Indaptus Therapeutics,1857044,2834,NASDAQ,25.7,2022-03-31,active,,INDP,"Indaptus Therapeutics, Inc."
+INFI,Infinity Pharmaceuticals,1113148,2834,NASDAQ,259.5,2022-03-31,bankrupt,2023-09-29,,"INFINITY PHARMACEUTICALS, INC."
+INVA,Innoviva,1080014,2834,NASDAQ,840.8,2022-03-31,active,,INVA,"Innoviva, Inc."
+INZY,Inozyme Pharma,1693011,2834,NASDAQ,245.2,2022-03-31,acquired,2025-07-01,,"Inozyme Pharma, Inc."
+IONS,Ionis Pharmaceuticals,874015,2834,NASDAQ,4675.2,2022-03-31,active,,IONS,IONIS PHARMACEUTICALS INC
+IRWD,Ironwood Pharmaceuticals,1446847,2834,NASDAQ,1858.6,2022-03-31,active,,IRWD,IRONWOOD PHARMACEUTICALS INC
+JAGX,Jaguar Health,1585608,2834,NASDAQ,215.6,2022-03-31,active,,JAGX,"Jaguar Health, Inc."
+JAZZ,Jazz Pharmaceuticals,1232524,2834,NASDAQ,10591.5,2022-03-31,active,,JAZZ,Jazz Pharmaceuticals plc
+KDNY,Chinook Therapeutics,1435049,2834,NASDAQ,460.1,2022-03-31,acquired,2023-08-11,,"CHINOOK THERAPEUTICS, INC."
+KMPH,Kempharm,1434647,2834,NASDAQ,446.2,2022-03-31,reverse_merger,2023-02-24,ZVRA,"ZEVRA THERAPEUTICS, INC."
+LBPH,Longboard Pharmaceuticals,1832168,2834,NASDAQ,117.5,2022-03-31,acquired,2024-12-02,,"Longboard Pharmaceuticals, Inc."
+LGVN,Longeveron,1721484,2834,NASDAQ,26.0,2022-03-31,active,,LGVN,Longeveron Inc.
+LIXT,Lixte Biotechnology,1335105,2834,NASDAQ,30.6,2022-03-31,reverse_merger,2026-07-02,NMAD,"NOMAD POWER SOLUTIONS, INC."
+LPTX,Leap Therapeutics,1509745,2834,NASDAQ,86.8,2022-03-31,reverse_merger,2025-11-12,CYPH,CYPHERPUNK TECHNOLOGIES INC.
+LQDA,Liquidia,1819576,2834,NASDAQ,61.7,2022-03-31,active,,LQDA,Liquidia Corp
+LTRN,Lantern Pharma,1763950,2834,NASDAQ,121.7,2022-03-31,active,,LTRN,Lantern Pharma Inc.
+MACK,Merrimack Pharmaceuticals,1274792,2834,NASDAQ,67.5,2022-03-31,delisted,2024-05-10,,MERRIMACK PHARMACEUTICALS INC
+MBRX,Moleculin Biotech,1659617,2834,NASDAQ,101.0,2022-03-31,active,,MBRX,"Moleculin Biotech, Inc."
+MCRB,Seres Therapeutics,1609809,2834,NASDAQ,1645.3,2022-03-31,active,,MCRB,"Seres Therapeutics, Inc."
+MDGL,Madrigal Pharmaceuticals,1157601,2834,NASDAQ,819.3,2022-03-31,active,,MDGL,"MADRIGAL PHARMACEUTICALS, INC."
+MNKD,MannKind,899460,2834,NASDAQ,1266.2,2022-03-31,active,,MNKD,MANNKIND CORP
+MNOV,Medicinova,1226616,2834,NASDAQ,197.4,2022-03-31,active,,MNOV,MEDICINOVA INC
+MNPR,Monopar Therapeutics,1645469,2834,NASDAQ,25.2,2022-03-31,active,,MNPR,Monopar Therapeutics
+MORF,Morphic Holding,1679363,2834,NASDAQ,1018.1,2022-03-31,acquired,2024-08-16,,"Morphic Holding, Inc."
+MRK,Merck,310158,2834,NYSE,196870.0,2022-03-31,active,,MRK,"Merck & Co., Inc."
+MRKR,Marker Therapeutics,1094038,2834,NASDAQ,164.3,2022-03-31,active,,MRKR,"Marker Therapeutics, Inc."
+MRNS,Marinus Pharmaceuticals,1267813,2834,NASDAQ,451.6,2022-03-31,acquired,2025-02-11,,"MARINUS PHARMACEUTICALS, INC."
+MRSN,Mersana Therapeutics,1442836,2834,NASDAQ,799.8,2022-03-31,acquired,2026-01-06,,"Mersana Therapeutics, Inc."
+MRTX,Mirati Therapeutics,1576263,2834,NASDAQ,7400.0,2022-03-31,acquired,2024-01-23,,"Mirati Therapeutics, Inc."
+MTEM,Molecular Templates,1183765,2834,NASDAQ,265.6,2022-03-31,bankrupt,2025-04-24,,"Molecular Templates, Inc."
+NGM,Ngm Biopharmaceuticals,1426332,2834,NASDAQ,39.0,2022-03-31,acquired,2024-04-05,,NGM BIOPHARMACEUTICALS INC
+NUVB,Nuvation Bio,1811063,2834,NYSE,1340.0,2022-03-31,active,,NUVB,Nuvation Bio Inc.
+OCUP,Ocuphire Pharma,1228627,2834,NASDAQ,83.8,2022-03-31,reverse_merger,2024-10-22,IRD,"Opus Genetics, Inc."
+OGEN,Oragenics,1174940,2834,NYSE,81.0,2022-03-31,active,,OGEN,ORAGENICS INC
+OLMA,Olema Pharmaceuticals,1750284,2834,NASDAQ,714.7,2022-03-31,active,,OLMA,"Olema Pharmaceuticals, Inc."
+OMER,Omeros,1285819,2834,NASDAQ,886.6,2022-03-31,active,,OMER,OMEROS CORP
+OPK,Opko Health,944809,2834,NASDAQ,1607.2,2022-03-31,active,,OPK,"OPKO HEALTH, INC."
+OPNT,Opiant Pharmaceuticals,1385508,2834,NASDAQ,55.2,2022-03-31,acquired,2023-03-02,,"OPIANT PHARMACEUTICALS, INC."
+ORGS,Orgenesis,1460602,2834,NASDAQ,109.6,2022-03-31,active,,ORGS,Orgenesis Inc.
+PBLA,Panbela Therapeutics,1029125,2834,NASDAQ,33.8,2022-03-31,delisted,2025-09-29,,"Panbela Therapeutics, Inc."
+PBYI,Puma Biotechnology,1401667,2834,NASDAQ,373.9,2022-03-31,active,,PBYI,"PUMA BIOTECHNOLOGY, INC."
+PDSB,Pds Biotechnology,1472091,2834,NASDAQ,339.7,2022-03-31,active,,PDSB,PDS Biotechnology Corp
+PHIO,Phio Pharmaceuticals,1533040,2834,NASDAQ,30.5,2022-03-31,active,,PHIO,Phio Pharmaceuticals Corp.
+PIRS,Pieris Pharmaceuticals,1583648,2834,NASDAQ,170.6,2022-03-31,reverse_merger,2024-12-12,PVLA,"PALVELLA THERAPEUTICS, INC."
+PLRX,Pliant Therapeutics,1746473,2834,NASDAQ,751.8,2022-03-31,active,,PLRX,"PLIANT THERAPEUTICS, INC."
+PLXP,PLx Pharma,1497504,2834,NASDAQ,335.7,2022-03-31,bankrupt,2023-04-13,,PLx Pharma Winddown Corp.
+PMVP,Pmv Pharmaceuticals,1699382,2834,NASDAQ,1229.4,2022-03-31,active,,PMVP,"PMV Pharmaceuticals, Inc."
+PRTA,Prothena Public Limited Company,1559053,2834,NASDAQ,1727.7,2022-03-31,active,,PRTA,PROTHENA CORP PUBLIC LTD CO
+PRTK,Paratek Pharmaceuticals,1178711,2834,NASDAQ,315.5,2022-03-31,acquired,2023-09-21,,"Paratek Pharmaceuticals, Inc."
+PTCT,Ptc Therapeutics,1070081,2834,NASDAQ,2191.1,2022-03-31,active,,PTCT,"PTC THERAPEUTICS, INC."
+PULM,Pulmatrix,1574235,2834,NASDAQ,58.5,2022-03-31,active,,PULM,"Pulmatrix, Inc."
+QLGN,Qualigen Therapeutics,1460702,2834,NASDAQ,57.1,2022-03-31,reverse_merger,2025-11-19,FFR,FF EAI Robotics Ecosystem Inc.
+RAIN,Rain Therapeutics,1724979,2834,NASDAQ,120.2,2022-03-31,acquired,2024-01-26,,Rain Oncology Inc.
+RCUS,Arcus Biosciences,1724521,2834,NYSE,1378.5,2022-03-31,active,,RCUS,"Arcus Biosciences, Inc."
+RETA,Reata Pharmaceuticals,1358762,2834,NASDAQ,3870.1,2022-03-31,acquired,2023-09-26,,REATA PHARMACEUTICALS INC
+RLMD,Relmada Therapeutics,1553643,2834,NASDAQ,547.5,2022-03-31,active,,RLMD,"RELMADA THERAPEUTICS, INC."
+RLYB,Rallybio,1739410,2834,NASDAQ,108.4,2022-03-31,active,,RLYB,Rallybio Corp
+RNAZ,Transcode Therapeutics,1829635,2834,NASDAQ,32.5,2022-03-31,active,,RNAZ,"Transcode Therapeutics, Inc."
+RPHM,Reneo Pharmaceuticals,1637715,2834,NASDAQ,93.3,2022-03-31,reverse_merger,2024-10-02,OKUR,"OnKure Therapeutics, Inc."
+RPTX,Repare Therapeutics,1808158,2834,NASDAQ,812.1,2022-03-31,acquired,2026-01-28,,Repare Therapeutics Inc.
+RVPH,Reviva Pharmaceuticals,1742927,2834,NASDAQ,41.4,2022-03-31,active,,RVPH,"REVIVA PHARMACEUTICALS HOLDINGS, INC."
+SAGE,Sage Therapeutics,1597553,2834,NASDAQ,2934.3,2022-03-31,acquired,2025-07-31,,"Sage Therapeutics, Inc."
+SCPH,Scpharmaceuticals,1604950,2834,NASDAQ,94.1,2022-03-31,acquired,2025-10-07,,scPharmaceuticals Inc.
+SDGR,Schrodinger,1490978,2834,NASDAQ,3519.9,2022-03-31,active,,SDGR,"Schrodinger, Inc."
+SELB,Selecta Biosciences,1453687,2834,NASDAQ,366.8,2022-03-31,reverse_merger,2023-11-13,RNAC,"Cartesian Therapeutics, Inc."
+SGTX,Sigilon Therapeutics,1821323,2834,NASDAQ,230.2,2022-03-31,acquired,2023-08-11,,"Sigilon Therapeutics, Inc."
+SIGA,Siga Technologies,1010086,2834,NASDAQ,313.5,2022-03-31,active,,SIGA,SIGA TECHNOLOGIES INC
+SLRX,Salarius Pharmaceuticals,1615219,2834,NASDAQ,47.3,2022-03-31,reverse_merger,2026-01-09,DCOY,Decoy Therapeutics Inc.
+SLS,Sellas Life Sciences,1390478,2834,NASDAQ,176.1,2022-03-31,active,,SLS,"SELLAS Life Sciences Group, Inc."
+SNGX,Soligenix,812796,2834,NASDAQ,40.0,2022-03-31,active,,SNGX,"SOLIGENIX, INC."
+SNPX,Synaptogenix,1571934,2834,NASDAQ,59.5,2022-03-31,active,,TAOX,TAO Synergies Inc.
+SPRB,Spruce Biosciences,1683553,2834,NASDAQ,142.9,2022-03-31,active,,SPRB,"SPRUCE BIOSCIENCES, INC."
+SRPT,Sarepta Therapeutics,873303,2834,NASDAQ,6206.0,2022-03-31,active,,SRPT,"Sarepta Therapeutics, Inc."
+STTK,Shattuck Labs,1680367,2834,NASDAQ,690.1,2022-03-31,active,,STTK,"Shattuck Labs, Inc."
+SVRA,Savara,1160308,2834,NASDAQ,179.5,2022-03-31,active,,SVRA,Savara Inc
+SYRS,Syros Pharmaceuticals,1556263,2834,NASDAQ,311.3,2022-03-31,delisted,2025-03-10,,"Syros Pharmaceuticals, Inc."
+TCRT,Alaunos Therapeutics,1107421,2834,NASDAQ,543.7,2022-03-31,active,,TCRT,"Alaunos Therapeutics, Inc."
+TENX,Tenax Therapeutics,34956,2834,NASDAQ,30.6,2022-03-31,active,,TENX,"TENAX THERAPEUTICS, INC."
+TERN,Terns Pharmaceuticals,1831363,2834,NASDAQ,225.3,2022-03-31,acquired,2026-05-05,,"Terns Pharmaceuticals, Inc."
+TFFP,Tff Pharmaceuticals,1733413,2834,NASDAQ,229.0,2022-03-31,delisted,2025-03-06,,"TFF Pharmaceuticals, Inc."
+TGTX,Tg Therapeutics,1001316,2834,NASDAQ,4935.7,2022-03-31,active,,TGTX,"TG THERAPEUTICS, INC."
+TNXP,Tonix Pharmaceuticals Holding,1430306,2834,NASDAQ,384.1,2022-03-31,active,,TNXP,Tonix Pharmaceuticals Holding Corp.
+TSVT,2seventy bio,1860782,2834,NASDAQ,613.1,2022-03-31,acquired,2025-05-13,,"2seventy bio, Inc."
+TVTX,Travere Therapeutics,1438533,2834,NASDAQ,879.4,2022-03-31,active,,TVTX,"Travere Therapeutics, Inc."
+TXMD,Therapeuticsmd,25743,2834,NASDAQ,445.0,2022-03-31,active,,TXMD,"TherapeuticsMD, Inc."
+UBX,Unity Biotechnology,1463361,2834,NASDAQ,202.1,2022-03-31,acquired,2025-08-06,,"Unity Biotechnology, Inc."
+UTHR,United Therapeutics,1082554,2834,NASDAQ,7912.1,2022-03-31,active,,UTHR,UNITED THERAPEUTICS Corp
+VBIV,Vbi Vaccines,764195,2834,NASDAQ,621.5,2022-03-31,bankrupt,2024-07-30,,VBI Vaccines Inc/BC
+VCNX,Vaccinex,1205922,2834,NASDAQ,47.7,2022-03-31,active,,VCNX,"VACCINEX, INC."
+VIRI,Virios Therapeutics,1818844,2834,NASDAQ,46.8,2022-03-31,reverse_merger,2024-10-15,DWTX,"Dogwood Therapeutics, Inc."
+VKTX,Viking Therapeutics,1607678,2834,NASDAQ,417.1,2022-03-31,active,,VKTX,"Viking Therapeutics, Inc."
+VSTM,Verastem,1526119,2834,NASDAQ,696.7,2022-03-31,active,,VSTM,"Verastem, Inc."
+VTRS,Viatris,1792044,2834,NASDAQ,17237.7,2022-03-31,active,,VTRS,Viatris Inc
+VTVT,vTv Therapeutics,1641489,2834,NASDAQ,69.2,2022-03-31,active,,VTVT,vTv Therapeutics Inc.
+WVE,Wave Life Sciences,1631574,2834,NASDAQ,269.7,2022-03-31,active,,WVE,"Wave Life Sciences, Inc."
+XBIT,XBiotech,1626878,2834,NASDAQ,428.4,2022-03-31,active,,XBIT,XBiotech Inc.
+XNCR,Xencor,1326732,2834,NASDAQ,2000.3,2022-03-31,active,,XNCR,Xencor Inc
+XOMA,Xoma,791908,2834,NASDAQ,240.0,2022-03-31,acquired,2026-07-14,,XOMA Royalty Corp
+YMTX,Yumanity Therapeutics,1445283,2834,NASDAQ,110.4,2022-03-31,acquired,2025-07-02,,"KINETA, INC./DE"
+ZSAN,Zosano Pharma,1587221,2834,NASDAQ,105.0,2022-03-31,bankrupt,2022-06-02,,Zosano Pharma Corp
