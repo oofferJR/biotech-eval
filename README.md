@@ -1,16 +1,41 @@
 # Biotech Evaluation Tool
 
-Pulls SEC financials, ClinicalTrials.gov pipeline data, FDA regulatory history and
-market data for a biotech company, then scores it (financial / pipeline /
-regulatory / market / management) and estimates a risk-adjusted pipeline NPV.
+Research tools for biotech catalysts, built on public data only (SEC EDGAR, ClinicalTrials.gov, FDA,
+PubMed, market prices):
 
-## Quick start
+- **Catalyst dossiers.** Pick an upcoming trial readout and collect everything public about it: the
+  registry record, the company's earlier trials, filing excerpts, cash runway, papers, base rates and
+  statistical power. A red-flag checklist backtested on 3,839 past readouts runs on top, and a Claude
+  second read is optional. Every forecast is logged with a timestamp so you can score yourself later.
+- **Company scoring.** Financial, pipeline, regulatory, market and management scores, a risk-adjusted
+  pipeline value, and a catalyst calendar (PDUFA dates, FDA advisory committees, trial readouts).
+- **Backtests.** Backtests of the scores and the checklist that include companies that later went
+  bankrupt or were delisted, so results aren't flattered by survivors.
+
+**New here? Read [docs/GUIDE.md](docs/GUIDE.md).** It covers setup, a ten-minute demo and the full
+research workflow.
+
+## Setup in four commands
 
 ```bash
+git clone https://github.com/oofferJR/biotech_shit.git && cd biotech_shit
+python -m venv .venv && source .venv/bin/activate      # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+export SEC_USER_AGENT="Your Name you@example.com"       # PowerShell: $env:SEC_USER_AGENT = "..."
+```
 
-# No API keys are required. SEC asks for a real contact in the User-Agent:
-export SEC_USER_AGENT="Your Name you@email.com"
+Then try it:
+
+```bash
+python -m pytest -q                                              # offline test suite
+python -m dossier scan --from 2026-12 --to 2027-06 --max-float 2000   # upcoming small-cap readouts
+python -m dossier build --nct NCT05065216 --ticker DMAC          # a full dossier for one trial
+python main.py --ticker BIIB --report                            # score one company
+```
+
+## Company scoring
+
+```bash
 # Optional: Tiingo = licensed market data (use this for anything commercial)
 export TIINGO_API_KEY=your_token
 # Optional: Alpha Vantage as a fallback market-data source
@@ -60,8 +85,8 @@ rating is `Insufficient Data` instead of Buy/Hold/Sell.
 - **SEC**: runway = (cash + short-term marketable securities) / monthly operating cash burn.
 - **Market data**: Tiingo when `TIINGO_API_KEY` is set, else yfinance, else Alpha Vantage.
 - Cache freshness is tracked with `.fetched` marker files (a git clone makes every file look new).
-- Known gaps: advisory-committee dates aren't fetched yet; a few CBER vaccines are missing from the
-  Purple Book; PDUFA and hold extraction is text-based, so unusual wording can be missed.
+- Known gaps: a few CBER vaccines are missing from the Purple Book; PDUFA and hold extraction is
+  text-based, so unusual wording can be missed.
 
 ## Install and deploy
 
@@ -146,7 +171,7 @@ The edge in biotech is usually not in the score: it is in reading one trial care
 `dossier` collects everything public about one upcoming readout and runs a red-flag checklist on it.
 
 ```bash
-python -m dossier scan --from 2026-11 --to 2027-06          # upcoming randomized Phase 2/3 readouts in the universe
+python -m dossier scan --from 2026-11 --to 2027-06 --max-float 2000   # upcoming randomized Phase 2/3 readouts
 python -m dossier build --nct NCT05065216 --ticker DMAC     # writes dossiers/DMAC_NCT05065216/DOSSIER.md
 python -m dossier build --nct NCT05065216 --ticker DMAC --llm --expected-readout 2027-05-31
 python -m dossier log --nct NCT05065216 --ticker DMAC --probability 0.15 --note "manual review"

@@ -285,36 +285,89 @@ def build(nct, ticker=None, out_dir='dossiers', use_llm=False, client=None, fetc
 # Scan a universe for upcoming readouts
 # ----------------------------------------------------------------------
 
-def scan(universe, start, end, model=None):
-    """Randomized Phase 2/3 trials led by active universe companies with primary completion in [start, end]."""
-    import pandas as pd
-    from data_pipeline.fetch_clinical_trials import sponsor_matches
+ONGOING = ('RECRUITING', 'ACTIVE_NOT_RECRUITING', 'ENROLLING_BY_INVITATION')
+
+
+def fetch_upcoming(start, end):
+    """
+    Ongoing industry-led randomized Phase 2/3 trials whose primary completion
+    falls in the months [start, end] ("YYYY-MM"), in one registry query.
+    Cached per day, so a rerun the same day is offline.
+    """
+    import calendar
+    import requests
+    from analysis.readout_backtest import API, INDUSTRY_PIECES
     from data_pipeline.utils import cache_path
-    rows = []
+    y, m = map(int, end.split('-'))
+    last = f"{end}-{calendar.monthrange(y, m)[1]:02d}"
+    q = (f"AREA[LeadSponsorClass]INDUSTRY AND AREA[DesignAllocation]RANDOMIZED AND "
+         f"(AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) AND AREA[PrimaryCompletionDate]RANGE[{start}-01,{last}]")
+    params = {'query.term': q, 'fields': INDUSTRY_PIECES, 'pageSize': 1000,
+              'filter.overallStatus': '|'.join(ONGOING)}
+    cache_dir = cache_path('ct_upcoming')
+    os.makedirs(cache_dir, exist_ok=True)
+    path = os.path.join(cache_dir, f"{start}_{end}_{datetime.now():%Y%m%d}.json")
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    studies, token = [], None
+    while True:
+        r = requests.get(API, params={**params, **({'pageToken': token} if token else {})}, timeout=120)
+        r.raise_for_status()
+        data = r.json()
+        studies += data.get('studies', [])
+        token = data.get('nextPageToken')
+        if not token:
+            break
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(studies, f)
+    return studies
+
+
+def scan(universe, start, end, model=None, studies=None):
+    """
+    Randomized Phase 2/3 trials led by active universe companies with primary
+    completion in [start, end]. Trials come from one live registry query
+    (fetch_upcoming) unless `studies` is given.
+    """
+    import pandas as pd
+    from data_pipeline.fetch_clinical_trials import sponsor_matches, _name_tokens
+    if studies is None:
+        studies = fetch_upcoming(start, end)
+    by_first = {}
     for _, c in universe.iterrows():
         if c.get('fate', 'active') not in ('active', ''):
             continue
-        p = cache_path('clinical_trials', re.sub(r'[^A-Za-z0-9_-]+', '_', c['name']) + '_300_trials_v4.json')
-        if not os.path.exists(p):
+        for name in {c.get('name', ''), c.get('current_name', '')} - {''}:
+            tokens = _name_tokens(name)
+            if tokens:
+                by_first.setdefault(tokens[0], []).append((c['ticker'], name))
+    rows = []
+    for s in studies:
+        ps = s['protocolSection']
+        st = ps.get('statusModule', {})
+        sponsor = ps.get('sponsorCollaboratorsModule', {}).get('leadSponsor', {}).get('name', '')
+        first = (_name_tokens(sponsor) or [''])[0]
+        match = next(((t, n) for k in range(1, len(first) + 1) for t, n in by_first.get(first[:k], [])
+                      if sponsor_matches(sponsor, n)), None)
+        if not match:
             continue
-        with open(p, encoding='utf-8') as f:
-            studies = json.load(f)
-        for s in studies:
-            ps = s['protocolSection']
-            st = ps.get('statusModule', {})
-            if not sponsor_matches(ps.get('sponsorCollaboratorsModule', {}).get('leadSponsor', {}).get('name', ''), c['name']):
-                continue
-            if not ({'PHASE2', 'PHASE3'} & set(ps.get('designModule', {}).get('phases') or [])):
-                continue
-            if st.get('overallStatus') not in ('RECRUITING', 'ACTIVE_NOT_RECRUITING', 'ENROLLING_BY_INVITATION'):
-                continue
-            pcd = (st.get('primaryCompletionDateStruct') or {}).get('date', '')
-            if not (start <= pcd[:7] <= end):
-                continue
-            f = checks.design_features(s)
-            rows.append({'ticker': c['ticker'], 'company': c['name'], 'nct': ps['identificationModule']['nctId'],
-                         'phase': f['phase'], 'n': f['enrollment'], 'primary_completion': pcd,
-                         'status': st.get('overallStatus'), 'placebo_prone': f['placebo_prone'],
-                         'small_trial': f['small_trial'],
-                         'condition': f['conditions'][:60], 'title': ps['identificationModule']['briefTitle'][:90]})
-    return pd.DataFrame(rows).sort_values('primary_completion') if rows else pd.DataFrame()
+        design = ps.get('designModule', {})
+        if (design.get('designInfo') or {}).get('allocation') != 'RANDOMIZED':
+            continue
+        if not ({'PHASE2', 'PHASE3'} & set(design.get('phases') or [])):
+            continue
+        if st.get('overallStatus') not in ONGOING:
+            continue
+        pcd = (st.get('primaryCompletionDateStruct') or {}).get('date', '')
+        if not (start <= pcd[:7] <= end):
+            continue
+        f = checks.design_features(s)
+        rows.append({'ticker': match[0], 'company': match[1], 'nct': ps['identificationModule']['nctId'],
+                     'phase': f['phase'], 'n': f['enrollment'], 'primary_completion': pcd,
+                     'status': st.get('overallStatus'), 'placebo_prone': f['placebo_prone'],
+                     'small_trial': f['small_trial'],
+                     'condition': f['conditions'][:60], 'title': ps['identificationModule']['briefTitle'][:90]})
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).drop_duplicates('nct').sort_values(['primary_completion', 'ticker'])

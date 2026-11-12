@@ -329,17 +329,39 @@ def test_build_end_to_end(tmp_path, monkeypatch):
     assert os.path.basename(md2) == 'DOSSIER_auto.md'
 
 
-def test_scan_lists_upcoming_readouts(tmp_path, monkeypatch):
-    monkeypatch.setenv('BIOTECH_CACHE_DIR', str(tmp_path))
-    os.makedirs(tmp_path / 'clinical_trials')
+def test_scan_lists_upcoming_readouts():
     soon = _study('NCT00000009', status='ACTIVE_NOT_RECRUITING', pcd='2027-02', n=60)
     later = _study('NCT00000010', pcd='2029-01')
-    with open(tmp_path / 'clinical_trials' / 'Acme_Bio_300_trials_v4.json', 'w', encoding='utf-8') as f:
-        json.dump([soon, later, PRIOR], f)
+    other = json.loads(json.dumps(soon))
+    other['protocolSection']['identificationModule']['nctId'] = 'NCT00000011'
+    other['protocolSection']['sponsorCollaboratorsModule']['leadSponsor']['name'] = 'Gone Bio Inc'
     uni = pd.DataFrame([{'ticker': 'ACME', 'name': 'Acme Bio', 'fate': 'active'},
                         {'ticker': 'GONE', 'name': 'Gone Bio', 'fate': 'bankrupt'}])
-    df = B.scan(uni, '2026-11', '2027-08')
+    df = B.scan(uni, '2026-11', '2027-08', studies=[soon, later, other, PRIOR])
     assert df['nct'].tolist() == ['NCT00000009'] and bool(df['small_trial'].iloc[0])
+    assert df['ticker'].tolist() == ['ACME']
+
+
+def test_fetch_upcoming_query_and_cache(tmp_path, monkeypatch):
+    import requests
+    monkeypatch.setenv('BIOTECH_CACHE_DIR', str(tmp_path))
+    calls = []
+
+    class R:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    pages = [{'studies': [{'id': 1}], 'nextPageToken': 't'}, {'studies': [{'id': 2}]}]
+    monkeypatch.setattr(requests, 'get', lambda url, params, timeout: calls.append(params) or R(pages[len(calls) - 1]))
+    assert B.fetch_upcoming('2026-12', '2027-02') == [{'id': 1}, {'id': 2}]
+    assert 'RANGE[2026-12-01,2027-02-28]' in calls[0]['query.term'] and calls[1]['pageToken'] == 't'
+    assert B.fetch_upcoming('2026-12', '2027-02') == [{'id': 1}, {'id': 2}] and len(calls) == 2   # cached
 
 
 def test_industry_label_and_exploratory():
