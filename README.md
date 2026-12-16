@@ -18,7 +18,7 @@ research workflow.
 ## Setup in four commands
 
 ```bash
-git clone https://github.com/oofferJR/biotech_shit.git && cd biotech_shit
+git clone https://github.com/oofferJR/biotech-eval.git && cd biotech-eval
 python -m venv .venv && source .venv/bin/activate      # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 export SEC_USER_AGENT="Your Name you@example.com"       # PowerShell: $env:SEC_USER_AGENT = "..."
@@ -494,3 +494,6 @@ market_movement_predictor.py
 Predicts stock price movement following FDA decisions
 Forecasts magnitude of move based on historical patterns
 Accounts for market expectations vs. actual outcomes
+## Paper
+
+A short write-up of both backtests: [paper/biotech-failure-risk.pdf](paper/biotech-failure-risk.pdf)
