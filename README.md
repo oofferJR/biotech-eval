@@ -496,4 +496,4 @@ Forecasts magnitude of move based on historical patterns
 Accounts for market expectations vs. actual outcomes
 ## Paper
 
-A short write-up of both backtests: [paper/biotech-failure-risk.pdf](paper/biotech-failure-risk.pdf)
+The full paper on both backtests, with methods, results, limitations and references: [paper/biotech-failure-risk.pdf](paper/biotech-failure-risk.pdf)
