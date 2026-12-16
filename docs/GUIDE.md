@@ -18,8 +18,8 @@ Contents
 You need Python 3.10 or newer and git. No API keys are needed to start.
 
 ```bash
-git clone https://github.com/oofferJR/biotech_shit.git
-cd biotech_shit
+git clone https://github.com/oofferJR/biotech-eval.git
+cd biotech-eval
 python -m venv .venv
 source .venv/bin/activate              # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt        # everything, including yfinance and the Claude SDK
