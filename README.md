@@ -494,3 +494,6 @@ market_movement_predictor.py
 Predicts stock price movement following FDA decisions
 Forecasts magnitude of move based on historical patterns
 Accounts for market expectations vs. actual outcomes
+## Paper
+
+A short write-up of both backtests: [paper/biotech-failure-risk.pdf](paper/biotech-failure-risk.pdf)
